@@ -1,0 +1,92 @@
+@extends('layouts.app')
+
+@section('title', 'Create Cropping Cycle')
+@section('page_title', 'Create Cropping Cycle')
+@section('page_subtitle', 'Assign a new sugarcane cropping cycle to a farm plot')
+
+@section('content')
+    <div class="ct-card">
+        <div class="card-body">
+            <form method="POST" action="{{ route('cropping-cycles.store') }}">
+                @csrf
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="cycle_code" class="form-label fw-medium">Cycle Code <span class="text-danger">*</span></label>
+                        <input type="text" id="cycle_code" name="cycle_code" value="{{ old('cycle_code', $suggestedCode) }}" class="form-control @error('cycle_code') is-invalid @enderror" required>
+                        @error('cycle_code')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-md-8">
+                        <label for="cycle_name" class="form-label fw-medium">Cycle Name <span class="text-danger">*</span></label>
+                        <input type="text" id="cycle_name" name="cycle_name" value="{{ old('cycle_name') }}" class="form-control @error('cycle_name') is-invalid @enderror" placeholder="e.g., CY 2026-2027 Plant Cane (North Block)" required>
+                        @error('cycle_name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="farm_plot_id" class="form-label fw-medium">Assigned Farm Plot <span class="text-danger">*</span></label>
+                        <select id="farm_plot_id" name="farm_plot_id" class="form-select @error('farm_plot_id') is-invalid @enderror" required>
+                            <option value="">Select Plot...</option>
+                            @foreach($plots as $plot)
+                                <option value="{{ $plot->id }}" @selected(old('farm_plot_id', $selectedPlotId) == $plot->id)>
+                                    {{ $plot->plot_code }} — {{ $plot->name }} ({{ $plot->farm?->name }})
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('farm_plot_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="crop_type" class="form-label fw-medium">Crop Type</label>
+                        <select id="crop_type" name="crop_type" class="form-select">
+                            <option value="">Select Type...</option>
+                            @foreach(\App\Models\CroppingCycle::localizedCropTypes() as $key => $label)
+                                <option value="{{ $key }}" @selected(old('crop_type') === $key)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="status" class="form-label fw-medium">Cycle Status <span class="text-danger">*</span></label>
+                        <select id="status" name="status" class="form-select @error('status') is-invalid @enderror" required>
+                            @foreach(\App\Models\CroppingCycle::localizedStatuses() as $key => $label)
+                                <option value="{{ $key }}" @selected(old('status', \App\Models\CroppingCycle::STATUS_PLANNED) === $key)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('status')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="planting_date" class="form-label fw-medium">Planting Date <span class="text-danger">*</span></label>
+                        <input type="date" id="planting_date" name="planting_date" value="{{ old('planting_date') }}" class="form-control @error('planting_date') is-invalid @enderror" required>
+                        @error('planting_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="expected_harvest_date" class="form-label fw-medium">Planned Harvest Date <span class="text-danger">*</span></label>
+                        <input type="date" id="expected_harvest_date" name="expected_harvest_date" value="{{ old('expected_harvest_date') }}" class="form-control @error('expected_harvest_date') is-invalid @enderror" required>
+                        @error('expected_harvest_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="actual_harvest_date" class="form-label fw-medium">Actual Harvest Date</label>
+                        <input type="date" id="actual_harvest_date" name="actual_harvest_date" value="{{ old('actual_harvest_date') }}" class="form-control @error('actual_harvest_date') is-invalid @enderror">
+                        @error('actual_harvest_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-12">
+                        <label for="notes" class="form-label fw-medium">Notes</label>
+                        <textarea id="notes" name="notes" rows="3" class="form-control @error('notes') is-invalid @enderror">{{ old('notes') }}</textarea>
+                        @error('notes')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Create Cropping Cycle</button>
+                    <a href="{{ route('cropping-cycles.index') }}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+@endsection
+
