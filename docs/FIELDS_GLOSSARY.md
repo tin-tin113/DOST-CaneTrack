@@ -116,7 +116,7 @@ Logs **direct operational cash expenses** (services, wages, rentals, hauling) wh
 | **Amount (PHP)** | Yes | Total peso amount spent (must be greater than 0). | `18400.00` |
 | **Expense Date** | Yes | Date the expense was paid or incurred. | `2026-01-23` |
 | **Description** | Yes | What the money paid for. | `Harvest cutting and loading (tapas-karga)` |
-| **Link to Existing Agricultural Input** | Optional | **Leave as "None"** for regular labor, tractor, or hauling costs (Direct Operational Expense). Only select an input if you are logging an official receipt for an input already recorded in Module 7—doing so marks it as **Linked to Input** and excludes it from the Combined Expense Total so it is **never counted twice**. | `None` (Direct Expense) |
+| **Link to Existing Agricultural Input** | Optional | **Leave as "None"** for regular labor, tractor, or hauling costs (Direct Operational Expense). Only select an input if you are logging an official receipt for an input already recorded in Agricultural Inputs—doing so marks it as **Linked to Input** and excludes it from the Combined Expense Total so it is **never counted twice**. | `None` (Direct Expense) |
 
 ---
 

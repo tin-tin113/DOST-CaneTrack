@@ -28,7 +28,7 @@
                         <label for="farmer_id" class="form-label fw-medium">Assigned Farmer <span class="text-danger">*</span></label>
                         <select id="farmer_id" name="farmer_id" class="form-select @error('farmer_id') is-invalid @enderror" required>
                             @foreach($farmers as $farmer)
-                                <option value="{{ $farmer->id }}" @selected(old('farmer_id', $farm->farmer_id) == $farmer->id)>{{ $farmer->farmer_code }} — {{ $farmer->full_name }}</option>
+                                <option value="{{ $farmer->id }}" @selected(old('farmer_id', $farm->farmer_id) == $farmer->id)>{{ $farmer->farmer_code }} — {{ $farmer->full_name }}{{ $farmer->status !== \App\Models\Farmer::STATUS_ACTIVE ? ' (Inactive)' : '' }}</option>
                             @endforeach
                         </select>
                         @error('farmer_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -37,6 +37,7 @@
                     <div class="col-md-3">
                         <label for="total_area_hectares" class="form-label fw-medium">Total Area (ha)</label>
                         <input type="number" step="0.01" min="0.01" id="total_area_hectares" name="total_area_hectares" value="{{ old('total_area_hectares', $farm->total_area_hectares) }}" class="form-control @error('total_area_hectares') is-invalid @enderror">
+                        <div class="form-text">Currently allocated across plots: {{ number_format((float) $allocatedPlotArea, 2) }} ha</div>
                         @error('total_area_hectares')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
 
@@ -69,7 +70,7 @@
                                 <div class="form-check mb-1">
                                     <input class="form-check-input" type="checkbox" name="recordkeeper_ids[]" value="{{ $rk->id }}" id="rk_{{ $rk->id }}" @checked(in_array($rk->id, $selectedRks))>
                                     <label class="form-check-label" for="rk_{{ $rk->id }}">
-                                        {{ $rk->name }} <span class="text-muted small">({{ $rk->email }})</span>
+                                        {{ $rk->name }} <span class="text-muted small">({{ $rk->email }}){{ ! $rk->is_active ? ' [Inactive]' : '' }}</span>
                                     </label>
                                 </div>
                             @empty

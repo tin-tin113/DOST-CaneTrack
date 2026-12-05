@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\CroppingCycle;
 use App\Models\HarvestRecord;
+use Carbon\Carbon;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,7 +36,7 @@ class StoreHarvestRecordRequest extends FormRequest
                 'integer',
                 'exists:farm_plots,id',
                 function (string $attribute, mixed $value, Closure $fail) use ($user): void {
-                    if ($user === null || ! $user->canAccessPlot((int) $value)) {
+                    if ($user === null || !$user->canAccessPlot((int) $value)) {
                         $fail('You are not authorized to record harvests for the selected farm plot.');
                     }
                 },
@@ -58,22 +59,50 @@ class StoreHarvestRecordRequest extends FormRequest
 
                     if ($cycle->status === CroppingCycle::STATUS_PLANNED) {
                         $fail('Harvest cannot be recorded for a cropping cycle that is still in Planned status.');
+
+                        return;
+                    }
+
+                    if ($cycle->status === CroppingCycle::STATUS_CLOSED) {
+                        $fail('Harvest cannot be recorded or edited on a Closed cropping cycle.');
                     }
                 },
             ],
             'harvest_date' => [
+                'bail',
                 'required',
                 'date',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     $cycleId = (int) $this->input('cropping_cycle_id');
                     $cycle = CroppingCycle::query()->find($cycleId);
 
-                    if ($cycle !== null && $cycle->planting_date !== null && strtotime((string) $value) < $cycle->planting_date->timestamp) {
-                        $fail('Harvest date cannot be earlier than the cropping cycle planting date ('.$cycle->planting_date->format('Y-m-d').').');
+                    if ($cycle !== null && $cycle->planting_date !== null) {
+                        try {
+                            $harvestDate = Carbon::parse((string) $value)->startOfDay();
+                        } catch (\Throwable) {
+                            return;
+                        }
+
+                        if ($harvestDate->lt($cycle->planting_date->copy()->startOfDay())) {
+                            $fail('Harvest date cannot be earlier than the cropping cycle planting date (' . $cycle->planting_date->format('Y-m-d') . ').');
+                        }
                     }
                 },
             ],
-            'quantity' => ['required', 'numeric', 'gt:0', 'max:999999999.999'],
+            'quantity' => [
+                'bail',
+                'required',
+                'numeric',
+                'gt:0',
+                'max:999999999.999',
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $unit = (string) $this->input('unit', HarvestRecord::UNIT_KG);
+                    $kg = HarvestRecord::convertToKilograms((string) $value, $unit);
+                    if (bccomp($kg, '99999999999.999', 3) > 0) {
+                        $fail('Harvest quantity exceeds the maximum supported weight (99,999,999.999 MT / 99,999,999,999.999 kg).');
+                    }
+                },
+            ],
             'unit' => ['required', Rule::in(array_keys(HarvestRecord::UNITS))],
             'remarks' => ['nullable', 'string', 'max:2000'],
         ];

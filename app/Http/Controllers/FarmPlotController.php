@@ -26,7 +26,7 @@ class FarmPlotController extends Controller
 
         return view('farm-plots.create', [
             'suggestedCode' => FarmPlot::generateNextCode(),
-            'farms' => Farm::query()->with('farmer')->orderBy('name')->get(),
+            'farms' => Farm::query()->with('farmer')->withSum('plots', 'area_hectares')->orderBy('name')->get(),
             'selectedFarmId' => $request->query('farm_id'),
         ]);
     }
@@ -71,7 +71,7 @@ class FarmPlotController extends Controller
 
         return view('farm-plots.edit', [
             'plot' => $farmPlot,
-            'farms' => Farm::query()->with('farmer')->orderBy('name')->get(),
+            'farms' => Farm::query()->with('farmer')->withSum('plots', 'area_hectares')->orderBy('name')->get(),
         ]);
     }
 

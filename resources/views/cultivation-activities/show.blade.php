@@ -35,7 +35,7 @@
                 <dd class="col-sm-8">{{ $activity->remarks ?: '—' }}</dd>
 
                 <dt class="col-sm-4 text-muted">Recorded By</dt>
-                <dd class="col-sm-8">{{ $activity->recorder?->name ?? 'System' }}</dd>
+                <dd class="col-sm-8">{{ $activity->recorder?->name ?? 'Former User' }}</dd>
             </dl>
         </div>
     </div>

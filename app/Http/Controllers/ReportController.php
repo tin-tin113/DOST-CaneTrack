@@ -132,7 +132,7 @@ class ReportController extends Controller
                     $c->cycle_name,
                     $c->farmPlot?->name ?? '',
                     $c->farmPlot?->farm?->name ?? '',
-                    $c->crop_type ?? '',
+                    $c->cropTypeLabel(),
                     $c->planting_date?->format('Y-m-d') ?? '',
                     $c->expected_harvest_date?->format('Y-m-d') ?? '',
                     $c->actual_harvest_date?->format('Y-m-d') ?? '',
@@ -242,7 +242,9 @@ class ReportController extends Controller
             'farmers' => [
                 'rows' => Farmer::query()
                     ->accessibleBy($user)
-                    ->withCount('farms')
+                    ->withCount([
+                        'farms' => fn ($q) => $q->accessibleBy($user),
+                    ])
                     ->when($filters['farmer_id'] !== '', fn ($q) => $q->where('id', (int) $filters['farmer_id']))
                     ->when($filters['date_from'] !== '', fn ($q) => $q->whereDate('registration_date', '>=', $filters['date_from']))
                     ->when($filters['date_to'] !== '', fn ($q) => $q->whereDate('registration_date', '<=', $filters['date_to']))
@@ -339,15 +341,72 @@ class ReportController extends Controller
                     ->orderByDesc('planting_date')
                     ->get();
 
-                $summaryRows = $cycles->map(function (CroppingCycle $cycle) use ($user, $filters): array {
-                    $cycleFilter = array_merge($filters, ['cropping_cycle_id' => (string) $cycle->id]);
-                    $exp = $this->metrics->getExpenseSummary($user, $cycleFilter);
-                    $harv = $this->metrics->getHarvestSummary($user, $cycleFilter);
-                    $actCount = $this->metrics->applyRecordFilters(
-                        CultivationActivity::query()->accessibleBy($user),
-                        $cycleFilter,
+                $cycleIds = $cycles->pluck('id')->all();
+                $activitiesByCycle = collect();
+                $inputsByCycle = collect();
+                $directByCycle = collect();
+                $harvestsByCycle = collect();
+
+                if ($cycleIds !== []) {
+                    $activitiesByCycle = $this->metrics->applyRecordFilters(
+                        CultivationActivity::query()->accessibleBy($user)->whereIn('cropping_cycle_id', $cycleIds),
+                        $filters,
                         'activity_date'
-                    )->count();
+                    )
+                        ->selectRaw('cropping_cycle_id, COUNT(*) as agg_count')
+                        ->groupBy('cropping_cycle_id')
+                        ->pluck('agg_count', 'cropping_cycle_id');
+
+                    if ($filters['category'] === '') {
+                        $inputsByCycle = $this->metrics->applyRecordFilters(
+                            AgriculturalInput::query()->accessibleBy($user)->whereIn('cropping_cycle_id', $cycleIds),
+                            $filters,
+                            'date_used'
+                        )
+                            ->get(['cropping_cycle_id', 'total_cost'])
+                            ->groupBy('cropping_cycle_id');
+                    }
+
+                    $directQuery = $this->metrics->applyRecordFilters(
+                        ProductionExpense::query()->accessibleBy($user)->directOnly()->whereIn('cropping_cycle_id', $cycleIds),
+                        $filters,
+                        'expense_date'
+                    );
+                    if ($filters['category'] !== '') {
+                        $directQuery->where('category', $filters['category']);
+                    }
+                    $directByCycle = $directQuery->get(['cropping_cycle_id', 'amount'])->groupBy('cropping_cycle_id');
+
+                    $harvestsByCycle = $this->metrics->applyRecordFilters(
+                        HarvestRecord::query()->accessibleBy($user)->whereIn('cropping_cycle_id', $cycleIds),
+                        $filters,
+                        'harvest_date'
+                    )
+                        ->get(['cropping_cycle_id', 'quantity_kg'])
+                        ->groupBy('cropping_cycle_id');
+                }
+
+                $hasDateRange = $filters['date_from'] !== '' || $filters['date_to'] !== '';
+
+                $summaryRows = $cycles->map(function (CroppingCycle $cycle) use ($activitiesByCycle, $inputsByCycle, $directByCycle, $harvestsByCycle): array {
+                    $actCount = (int) ($activitiesByCycle[$cycle->id] ?? 0);
+
+                    $inputCost = '0.00';
+                    foreach ($inputsByCycle->get($cycle->id, collect()) as $inp) {
+                        $inputCost = bcadd($inputCost, number_format((float) $inp->total_cost, 2, '.', ''), 2);
+                    }
+
+                    $directCost = '0.00';
+                    foreach ($directByCycle->get($cycle->id, collect()) as $exp) {
+                        $directCost = bcadd($directCost, number_format((float) $exp->amount, 2, '.', ''), 2);
+                    }
+
+                    $totalExpenses = bcadd($directCost, $inputCost, 2);
+
+                    $harvestKg = '0.000';
+                    foreach ($harvestsByCycle->get($cycle->id, collect()) as $harv) {
+                        $harvestKg = bcadd($harvestKg, number_format((float) $harv->quantity_kg, 3, '.', ''), 3);
+                    }
 
                     return [
                         'cycle_id' => $cycle->id,
@@ -358,12 +417,17 @@ class ReportController extends Controller
                         'farmer_name' => $cycle->farmPlot?->farm?->farmer?->full_name ?? 'N/A',
                         'status' => $cycle->statusLabel(),
                         'activities_count' => $actCount,
-                        'input_costs' => $exp['agricultural_input_costs'],
-                        'direct_expenses' => $exp['direct_expenses'],
-                        'total_expenses' => $exp['total_recorded_expenses'],
-                        'harvest_kg' => $harv['total_kg'],
-                        'harvest_mt' => $harv['total_metric_tons'],
+                        'input_costs' => $inputCost,
+                        'direct_expenses' => $directCost,
+                        'total_expenses' => $totalExpenses,
+                        'harvest_kg' => $harvestKg,
+                        'harvest_mt' => HarvestRecord::kilogramsToMetricTons($harvestKg),
                     ];
+                })->when($hasDateRange, function ($rows) {
+                    return $rows->filter(fn (array $row): bool => $row['activities_count'] > 0
+                        || bccomp($row['total_expenses'], '0.00', 2) > 0
+                        || bccomp($row['harvest_kg'], '0.000', 3) > 0
+                    )->values();
                 });
 
                 return [

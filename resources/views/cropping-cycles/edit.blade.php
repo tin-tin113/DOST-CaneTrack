@@ -29,7 +29,7 @@
                         <select id="farm_plot_id" name="farm_plot_id" class="form-select @error('farm_plot_id') is-invalid @enderror" required>
                             @foreach($plots as $plot)
                                 <option value="{{ $plot->id }}" @selected(old('farm_plot_id', $cycle->farm_plot_id) == $plot->id)>
-                                    {{ $plot->plot_code }} — {{ $plot->name }} ({{ $plot->farm?->name }})
+                                    {{ $plot->plot_code }} — {{ $plot->name }} ({{ $plot->farm?->name }}){{ $plot->status !== \App\Models\FarmPlot::STATUS_ACTIVE ? ' ['.$plot->statusLabel().']' : '' }}
                                 </option>
                             @endforeach
                         </select>
@@ -38,12 +38,13 @@
 
                     <div class="col-md-3">
                         <label for="crop_type" class="form-label fw-medium">Crop Type</label>
-                        <select id="crop_type" name="crop_type" class="form-select">
+                        <select id="crop_type" name="crop_type" class="form-select @error('crop_type') is-invalid @enderror">
                             <option value="">Select Type...</option>
                             @foreach(\App\Models\CroppingCycle::localizedCropTypes() as $key => $label)
                                 <option value="{{ $key }}" @selected(old('crop_type', $cycle->crop_type) === $key)>{{ $label }}</option>
                             @endforeach
                         </select>
+                        @error('crop_type')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
 
                     <div class="col-md-3">

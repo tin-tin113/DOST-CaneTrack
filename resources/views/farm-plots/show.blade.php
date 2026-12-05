@@ -5,6 +5,16 @@
 @section('page_subtitle', $plot->farm?->name . ' (' . $plot->farm?->location . ')')
 
 @section('content')
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a href="{{ route('farms.index') }}" class="text-decoration-none">Farms &amp; Plots</a></li>
+            @if($plot->farm)
+                <li class="breadcrumb-item"><a href="{{ route('farms.show', $plot->farm) }}" class="text-decoration-none">{{ $plot->farm->farm_code }}</a></li>
+            @endif
+            <li class="breadcrumb-item active" aria-current="page">{{ $plot->plot_code }}</li>
+        </ol>
+    </nav>
+
     <div class="row g-3 mb-4">
         <div class="col-md-4">
             <div class="ct-kpi-card">
@@ -34,7 +44,7 @@
             <div class="ct-card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span>Plot Information</span>
-                    <span class="badge badge-soft-success">{{ $plot->statusLabel() }}</span>
+                    <span class="badge {{ $plot->statusBadgeClass() }}">{{ $plot->statusLabel() }}</span>
                 </div>
                 <div class="card-body">
                     <dl class="row small mb-0">
@@ -93,13 +103,113 @@
                                     <td>{{ $cycle->cycle_name }}</td>
                                     <td class="small">{{ $cycle->planting_date->format('M d, Y') }}</td>
                                     <td class="small">{{ $cycle->expected_harvest_date->format('M d, Y') }}</td>
-                                    <td><span class="badge badge-soft-info">{{ $cycle->statusLabel() }}</span></td>
+                                    <td><span class="badge {{ $cycle->statusBadgeClass() }}">{{ $cycle->statusLabel() }}</span></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="5" class="text-center py-4 text-muted">No cropping cycles assigned to this plot yet.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            <div class="ct-card">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span>Recent Plot Records</span>
+                    <ul class="nav nav-pills nav-fill small gap-1" id="plotRecordsTab" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active py-1 px-2" id="plot-act-tab" data-bs-toggle="tab" data-bs-target="#plot-act-pane" type="button" role="tab">Activities ({{ $plot->cultivationActivities->count() }})</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 px-2" id="plot-inp-tab" data-bs-toggle="tab" data-bs-target="#plot-inp-pane" type="button" role="tab">Inputs ({{ $plot->agriculturalInputs->count() }})</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 px-2" id="plot-exp-tab" data-bs-toggle="tab" data-bs-target="#plot-exp-pane" type="button" role="tab">Expenses ({{ $plot->productionExpenses->count() }})</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 px-2" id="plot-harv-tab" data-bs-toggle="tab" data-bs-target="#plot-harv-pane" type="button" role="tab">Harvests ({{ $plot->harvestRecords->count() }})</button>
+                        </li>
+                    </ul>
+                </div>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="plot-act-pane" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                                <thead><tr><th>Date</th><th>Cycle</th><th>Activity</th><th>Responsible</th></tr></thead>
+                                <tbody>
+                                    @forelse($plot->cultivationActivities as $act)
+                                        <tr>
+                                            <td class="small text-nowrap">{{ $act->activity_date->format('M d, Y') }}</td>
+                                            <td class="small">{{ $act->croppingCycle?->cycle_code }}</td>
+                                            <td class="small"><span class="badge bg-primary-soft">{{ $act->activityTypeLabel() }}</span></td>
+                                            <td class="small">{{ $act->responsible_person }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="4" class="text-center py-3 text-muted small">No cultivation activities recorded yet.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="plot-inp-pane" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                                <thead><tr><th>Date</th><th>Cycle</th><th>Input</th><th class="text-end">Qty</th><th class="text-end">Total</th></tr></thead>
+                                <tbody>
+                                    @forelse($plot->agriculturalInputs as $inp)
+                                        <tr>
+                                            <td class="small text-nowrap">{{ $inp->date_used->format('M d, Y') }}</td>
+                                            <td class="small">{{ $inp->croppingCycle?->cycle_code }}</td>
+                                            <td class="small fw-medium">{{ $inp->input_name }}</td>
+                                            <td class="text-end small">{{ \App\Models\AgriculturalInput::formatDecimal($inp->quantity) }} {{ $inp->unit }}</td>
+                                            <td class="text-end small fw-semibold">PHP {{ number_format((float) $inp->total_cost, 2) }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="5" class="text-center py-3 text-muted small">No agricultural inputs recorded yet.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="plot-exp-pane" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                                <thead><tr><th>Date</th><th>Cycle</th><th>Category</th><th>Description</th><th class="text-end">Amount</th></tr></thead>
+                                <tbody>
+                                    @forelse($plot->productionExpenses as $exp)
+                                        <tr>
+                                            <td class="small text-nowrap">{{ $exp->expense_date->format('M d, Y') }}</td>
+                                            <td class="small">{{ $exp->croppingCycle?->cycle_code }}</td>
+                                            <td class="small">{{ $exp->categoryLabel() }}</td>
+                                            <td class="small">{{ $exp->description }}</td>
+                                            <td class="text-end small fw-semibold">PHP {{ number_format((float) $exp->amount, 2) }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="5" class="text-center py-3 text-muted small">No production expenses recorded yet.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="plot-harv-pane" role="tabpanel">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                                <thead><tr><th>Date</th><th>Cycle</th><th class="text-end">Recorded</th><th class="text-end">Base (kg)</th></tr></thead>
+                                <tbody>
+                                    @forelse($plot->harvestRecords as $harv)
+                                        <tr>
+                                            <td class="small text-nowrap">{{ $harv->harvest_date->format('M d, Y') }}</td>
+                                            <td class="small">{{ $harv->croppingCycle?->cycle_code }}</td>
+                                            <td class="text-end small">{{ \App\Models\HarvestRecord::formatDecimal($harv->quantity) }} {{ $harv->unit }}</td>
+                                            <td class="text-end small fw-semibold text-success">{{ number_format((float) $harv->quantity_kg, 1) }} kg</td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="4" class="text-center py-3 text-muted small">No harvest records logged yet.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

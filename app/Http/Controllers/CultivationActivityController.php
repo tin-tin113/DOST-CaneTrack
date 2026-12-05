@@ -33,6 +33,7 @@ class CultivationActivityController extends Controller
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($sub) use ($search): void {
                     $sub->where('description', 'like', "%{$search}%")
+                        ->orWhere('other_activity_name', 'like', "%{$search}%")
                         ->orWhere('responsible_person', 'like', "%{$search}%")
                         ->orWhere('remarks', 'like', "%{$search}%");
                 });

@@ -5,24 +5,44 @@
 @section('page_subtitle', auth()->user()->isAdmin() ? __('canetrack.dashboard.subtitle_admin') : __('canetrack.dashboard.subtitle_recordkeeper'))
 
 @section('content')
-    @if(auth()->user()->isRecordkeeper())
-        <div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
-            <div>
-                <i class="bi bi-geo-alt-fill text-primary-ct me-1"></i>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+        @if(auth()->user()->isRecordkeeper())
+            <div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 mb-0 flex-grow-1">
+                <i class="bi bi-geo-alt-fill text-primary-ct"></i>
                 <strong>{{ __('canetrack.dashboard.assigned_farms') }}</strong>
                 @if($assignedFarms->isEmpty())
                     <span class="text-muted">{{ __('canetrack.dashboard.no_assigned_farms') }}</span>
                 @else
                     @foreach($assignedFarms as $farm)
-                        <span class="badge bg-primary-soft me-1">{{ $farm->farm_code }} &mdash; {{ $farm->name }}</span>
+                        <span class="badge bg-primary-soft">{{ $farm->farm_code }} &mdash; {{ $farm->name }}</span>
                     @endforeach
                 @endif
             </div>
+        @else
+            <div class="small text-muted">
+                <i class="bi bi-calendar3 me-1"></i>{{ now()->format('F d, Y') }}
+            </div>
+        @endif
+
+        <div class="d-flex flex-wrap gap-2 ms-auto">
+            @can('create', \App\Models\CultivationActivity::class)
+                <div class="dropdown">
+                    <button class="btn btn-primary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-plus-circle me-1"></i>{{ __('canetrack.dashboard.quick_record') }}
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="{{ route('cultivation-activities.create') }}"><i class="bi bi-clipboard2-check me-2 text-primary-ct"></i>{{ __('canetrack.nav.cultivation_activities') }}</a></li>
+                        <li><a class="dropdown-item" href="{{ route('agricultural-inputs.create') }}"><i class="bi bi-box-seam me-2 text-primary-ct"></i>{{ __('canetrack.nav.agricultural_inputs') }}</a></li>
+                        <li><a class="dropdown-item" href="{{ route('production-expenses.create') }}"><i class="bi bi-cash-stack me-2 text-primary-ct"></i>{{ __('canetrack.nav.production_expenses') }}</a></li>
+                        <li><a class="dropdown-item" href="{{ route('harvest-records.create') }}"><i class="bi bi-truck me-2 text-primary-ct"></i>{{ __('canetrack.nav.harvest_monitoring') }}</a></li>
+                    </ul>
+                </div>
+            @endcan
             <a href="{{ route('reports.index') }}" class="btn btn-sm btn-outline-primary">
                 <i class="bi bi-file-earmark-bar-graph me-1"></i>{{ __('canetrack.dashboard.open_reports') }}
             </a>
         </div>
-    @endif
+    </div>
 
     <!-- KPI Cards -->
     <div class="row g-3 mb-4">
@@ -71,6 +91,9 @@
                     <div class="ct-kpi-label">{{ __('canetrack.dashboard.kpi_inputs') }}</div>
                     <div class="ct-kpi-value mt-1">{{ number_format($kpis['total_inputs_count']) }} <span class="fs-6 fw-normal text-muted">entries</span></div>
                     <div class="small text-muted mt-1">Input Cost: <strong>PHP {{ number_format((float) $kpis['total_input_costs'], 2) }}</strong></div>
+                    <div class="small text-muted mt-1">
+                        <a href="{{ route('agricultural-inputs.index') }}" class="text-decoration-none">{{ __('canetrack.dashboard.kpi_inputs_link') }} <i class="bi bi-arrow-right-short"></i></a>
+                    </div>
                 </div>
                 <span class="ct-kpi-icon badge-soft-warning"><i class="bi bi-box-seam-fill"></i></span>
             </div>
@@ -82,6 +105,9 @@
                     <div class="ct-kpi-label">{{ __('canetrack.dashboard.kpi_expenses') }}</div>
                     <div class="ct-kpi-value mt-1">PHP {{ number_format((float) $kpis['total_expenses'], 2) }}</div>
                     <div class="small text-muted mt-1">Direct (PHP {{ number_format((float) $kpis['direct_expenses'], 2) }}) + Inputs (no duplication)</div>
+                    <div class="small text-muted mt-1">
+                        <a href="{{ route('production-expenses.index') }}" class="text-decoration-none">{{ __('canetrack.dashboard.kpi_expenses_link') }} <i class="bi bi-arrow-right-short"></i></a>
+                    </div>
                 </div>
                 <span class="ct-kpi-icon badge-soft-danger"><i class="bi bi-cash-stack"></i></span>
             </div>
@@ -93,6 +119,9 @@
                     <div class="ct-kpi-label">{{ __('canetrack.dashboard.kpi_harvest') }}</div>
                     <div class="ct-kpi-value mt-1">{{ number_format((float) $kpis['total_harvest_mt'], 2) }} <span class="fs-6 fw-normal text-muted">MT</span></div>
                     <div class="small text-muted mt-1">{{ number_format((float) $kpis['total_harvest_kg'], 1) }} kg across {{ number_format($kpis['harvest_records_count']) }} harvest logs</div>
+                    <div class="small text-muted mt-1">
+                        <a href="{{ route('harvest-records.index') }}" class="text-decoration-none">{{ __('canetrack.dashboard.kpi_harvest_link') }} <i class="bi bi-arrow-right-short"></i></a>
+                    </div>
                 </div>
                 <span class="ct-kpi-icon badge-soft-success"><i class="bi bi-truck"></i></span>
             </div>
@@ -113,7 +142,9 @@
                             <i class="bi bi-bar-chart fs-1 d-block mb-2 opacity-50"></i>
                             <p class="mb-1 fw-medium">No harvest records available yet.</p>
                             <p class="small mb-3">Record harvest outputs to visualize yields across cropping cycles.</p>
-                            <a href="{{ route('harvest-records.create') }}" class="btn btn-sm btn-primary">Record Harvest</a>
+                            @can('create', \App\Models\HarvestRecord::class)
+                                <a href="{{ route('harvest-records.create') }}" class="btn btn-sm btn-primary">Record Harvest</a>
+                            @endcan
                         </div>
                     @else
                         <div style="height: 300px; position: relative;">
@@ -136,7 +167,9 @@
                             <i class="bi bi-pie-chart fs-1 d-block mb-2 opacity-50"></i>
                             <p class="mb-1 fw-medium">No expense or input costs recorded yet.</p>
                             <p class="small mb-3">Add agricultural inputs or direct production expenses to see cost breakdown.</p>
-                            <a href="{{ route('production-expenses.create') }}" class="btn btn-sm btn-primary">Add Expense</a>
+                            @can('create', \App\Models\ProductionExpense::class)
+                                <a href="{{ route('production-expenses.create') }}" class="btn btn-sm btn-primary">Add Expense</a>
+                            @endcan
                         </div>
                     @else
                         <div style="height: 300px; position: relative;">
@@ -204,7 +237,7 @@
                             @empty
                                 <tr>
                                     <td colspan="4" class="text-center py-4 text-muted">
-                                        No cultivation activities recorded yet.
+                                        {{ __('canetrack.dashboard.no_activities') }}
                                     </td>
                                 </tr>
                             @endforelse
@@ -248,7 +281,7 @@
                             @empty
                                 <tr>
                                     <td colspan="4" class="text-center py-4 text-muted">
-                                        No harvest records logged yet.
+                                        {{ __('canetrack.dashboard.no_harvests') }}
                                     </td>
                                 </tr>
                             @endforelse

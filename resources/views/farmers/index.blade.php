@@ -69,16 +69,16 @@
                                 </span>
                             </td>
                             <td class="text-end text-nowrap">
-                                <a href="{{ route('farmers.show', $farmer) }}" class="btn btn-sm btn-outline-secondary" title="View Profile">
+                                <a href="{{ route('farmers.show', $farmer) }}" class="btn btn-sm btn-outline-secondary" title="View Profile" aria-label="View farmer {{ $farmer->full_name }}">
                                     <i class="bi bi-eye"></i>
                                 </a>
                                 @can('update', $farmer)
-                                    <a href="{{ route('farmers.edit', $farmer) }}" class="btn btn-sm btn-outline-primary" title="Edit">
+                                    <a href="{{ route('farmers.edit', $farmer) }}" class="btn btn-sm btn-outline-primary" title="Edit" aria-label="Edit farmer {{ $farmer->full_name }}">
                                         <i class="bi bi-pencil"></i>
                                     </a>
                                 @endcan
                                 @can('delete', $farmer)
-                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('farmers.destroy', $farmer) }}" data-delete-label="farmer {{ $farmer->full_name }}" title="Delete">
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('farmers.destroy', $farmer) }}" data-delete-label="farmer {{ $farmer->full_name }}" title="Delete" aria-label="Delete farmer {{ $farmer->full_name }}">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 @endcan

@@ -17,6 +17,9 @@
         </div>
         <div class="card-body border-bottom bg-light bg-opacity-50 py-3">
             <form method="GET" action="{{ route('farms.index') }}" class="row g-2 align-items-end">
+                <input type="hidden" name="plot_search" value="{{ $filters['plotSearch'] }}">
+                <input type="hidden" name="farm_id" value="{{ $filters['farmId'] }}">
+                <input type="hidden" name="plot_status" value="{{ $filters['plotStatus'] }}">
                 <div class="col-md-4">
                     <label for="search" class="form-label small fw-medium">Search Farm</label>
                     <input type="text" id="search" name="search" value="{{ $filters['search'] }}" class="form-control form-control-sm" placeholder="Farm code, name, or location...">
@@ -41,7 +44,7 @@
                 </div>
                 <div class="col-md-3 d-flex gap-2">
                     <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter Farms</button>
-                    <a href="{{ route('farms.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                    <a href="{{ route('farms.index', array_filter(['plot_search' => $filters['plotSearch'], 'farm_id' => $filters['farmId'], 'plot_status' => $filters['plotStatus']])) }}" class="btn btn-outline-secondary btn-sm">Reset</a>
                 </div>
             </form>
         </div>
@@ -76,12 +79,12 @@
                                 </span>
                             </td>
                             <td class="text-end text-nowrap">
-                                <a href="{{ route('farms.show', $farm) }}" class="btn btn-sm btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                                <a href="{{ route('farms.show', $farm) }}" class="btn btn-sm btn-outline-secondary" title="View" aria-label="View farm {{ $farm->name }}"><i class="bi bi-eye"></i></a>
                                 @can('update', $farm)
-                                    <a href="{{ route('farms.edit', $farm) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                                    <a href="{{ route('farms.edit', $farm) }}" class="btn btn-sm btn-outline-primary" title="Edit" aria-label="Edit farm {{ $farm->name }}"><i class="bi bi-pencil"></i></a>
                                 @endcan
                                 @can('delete', $farm)
-                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('farms.destroy', $farm) }}" data-delete-label="farm {{ $farm->name }}" title="Delete"><i class="bi bi-trash"></i></button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('farms.destroy', $farm) }}" data-delete-label="farm {{ $farm->name }}" title="Delete" aria-label="Delete farm {{ $farm->name }}"><i class="bi bi-trash"></i></button>
                                 @endcan
                             </td>
                         </tr>
@@ -110,6 +113,9 @@
         </div>
         <div class="card-body border-bottom bg-light bg-opacity-50 py-3">
             <form method="GET" action="{{ route('farms.index') }}" class="row g-2 align-items-end">
+                <input type="hidden" name="search" value="{{ $filters['search'] }}">
+                <input type="hidden" name="farmer_id" value="{{ $filters['farmerId'] }}">
+                <input type="hidden" name="status" value="{{ $filters['status'] }}">
                 <div class="col-md-4">
                     <label for="plot_search" class="form-label small fw-medium">Search Plot</label>
                     <input type="text" id="plot_search" name="plot_search" value="{{ $filters['plotSearch'] }}" class="form-control form-control-sm" placeholder="Plot code, name, or sugarcane variety...">
@@ -134,7 +140,7 @@
                 </div>
                 <div class="col-md-3 d-flex gap-2">
                     <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter Plots</button>
-                    <a href="{{ route('farms.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                    <a href="{{ route('farms.index', array_filter(['search' => $filters['search'], 'farmer_id' => $filters['farmerId'], 'status' => $filters['status']])) }}" class="btn btn-outline-secondary btn-sm">Reset</a>
                 </div>
             </form>
         </div>
@@ -172,12 +178,12 @@
                                 </span>
                             </td>
                             <td class="text-end text-nowrap">
-                                <a href="{{ route('farm-plots.show', $plot) }}" class="btn btn-sm btn-outline-secondary" title="View Details"><i class="bi bi-eye"></i></a>
+                                <a href="{{ route('farm-plots.show', $plot) }}" class="btn btn-sm btn-outline-secondary" title="View Details" aria-label="View plot {{ $plot->name }}"><i class="bi bi-eye"></i></a>
                                 @can('update', $plot)
-                                    <a href="{{ route('farm-plots.edit', $plot) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                                    <a href="{{ route('farm-plots.edit', $plot) }}" class="btn btn-sm btn-outline-primary" title="Edit" aria-label="Edit plot {{ $plot->name }}"><i class="bi bi-pencil"></i></a>
                                 @endcan
                                 @can('delete', $plot)
-                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('farm-plots.destroy', $plot) }}" data-delete-label="plot {{ $plot->name }}" title="Delete"><i class="bi bi-trash"></i></button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('farm-plots.destroy', $plot) }}" data-delete-label="plot {{ $plot->name }}" title="Delete" aria-label="Delete plot {{ $plot->name }}"><i class="bi bi-trash"></i></button>
                                 @endcan
                             </td>
                         </tr>

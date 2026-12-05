@@ -29,8 +29,8 @@
                         <select id="cropping_cycle_id" name="cropping_cycle_id" class="form-select @error('cropping_cycle_id') is-invalid @enderror" required>
                             <option value="">Select Cropping Cycle...</option>
                             @foreach($cycles as $cycle)
-                                <option value="{{ $cycle->id }}" data-plot-id="{{ $cycle->farm_plot_id }}" @selected(old('cropping_cycle_id', $selectedCycleId) == $cycle->id)>
-                                    {{ $cycle->cycle_code }} — {{ $cycle->cycle_name }}
+                                <option value="{{ $cycle->id }}" data-plot-id="{{ $cycle->farm_plot_id }}" @disabled(in_array($cycle->status, [\App\Models\CroppingCycle::STATUS_PLANNED, \App\Models\CroppingCycle::STATUS_CLOSED], true)) @selected(old('cropping_cycle_id', $selectedCycleId) == $cycle->id)>
+                                    {{ $cycle->cycle_code }} — {{ $cycle->cycle_name }} ({{ $cycle->statusLabel() }} · Planted {{ $cycle->planting_date->format('M d, Y') }})
                                 </option>
                             @endforeach
                         </select>

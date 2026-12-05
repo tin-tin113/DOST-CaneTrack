@@ -50,7 +50,7 @@
                         <select id="address_barangay" name="address_barangay" class="form-select @error('address_barangay') is-invalid @enderror">
                             <option value="">Select Hacienda / Sitio in Brgy. Matab-ang...</option>
                             @foreach(\App\Models\Farmer::ADDRESS_OPTIONS as $addr)
-                                <option value="{{ $addr }}" @selected(old('address_barangay', \App\Models\Farmer::ADDRESS_OPTIONS[0]) === $addr)>{{ $addr }}</option>
+                                <option value="{{ $addr }}" @selected(old('address_barangay') === $addr)>{{ $addr }}</option>
                             @endforeach
                         </select>
                         @error('address_barangay')<div class="invalid-feedback">{{ $message }}</div>@enderror

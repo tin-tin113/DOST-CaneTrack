@@ -49,8 +49,13 @@ return [
         'kpi_active_cycles' => 'Active Cropping Cycles',
         'kpi_cycles_link' => 'View all cycles',
         'kpi_inputs' => 'Recorded Agricultural Inputs',
+        'kpi_inputs_link' => 'View agricultural inputs',
         'kpi_expenses' => 'Total Production Expenses',
+        'kpi_expenses_link' => 'View production expenses',
         'kpi_harvest' => 'Total Recorded Harvest',
+        'kpi_harvest_link' => 'View harvest records',
+        'quick_record' => 'Quick Record',
+        'input_cost_prefix' => 'Input:',
         'chart_harvest_cycle' => 'Harvest Quantities by Cropping Cycle',
         'chart_expenses_cat' => 'Recorded Expenses by Category',
         'chart_harvest_plot' => 'Harvest Quantities by Farm Plot',
@@ -63,6 +68,7 @@ return [
 
     'actions' => [
         'confirm_deletion' => 'Confirm Deletion',
+        'delete_confirm_template' => 'Are you sure you want to permanently delete :label? This action cannot be undone.',
         'cancel' => 'Cancel',
         'delete_record' => 'Delete Record',
         'save' => 'Save',

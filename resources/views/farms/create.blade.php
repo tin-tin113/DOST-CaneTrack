@@ -35,8 +35,8 @@
                             required>
                             <option value="">Select Farmer...</option>
                             @foreach($farmers as $farmer)
-                                <option value="{{ $farmer->id }}" @selected(old('farmer_id') == $farmer->id)>
-                                    {{ $farmer->farmer_code }} — {{ $farmer->full_name }}</option>
+                                <option value="{{ $farmer->id }}" @selected(old('farmer_id', $selectedFarmerId ?? null) == $farmer->id)>
+                                    {{ $farmer->farmer_code }} — {{ $farmer->full_name }}{{ $farmer->status !== \App\Models\Farmer::STATUS_ACTIVE ? ' (Inactive)' : '' }}</option>
                             @endforeach
                         </select>
                         @error('farmer_id')
@@ -86,7 +86,7 @@
                                     <input class="form-check-input" type="checkbox" name="recordkeeper_ids[]"
                                         value="{{ $rk->id }}" id="rk_{{ $rk->id }}" @checked(in_array($rk->id, old('recordkeeper_ids', [])))>
                                     <label class="form-check-label" for="rk_{{ $rk->id }}">
-                                        {{ $rk->name }} <span class="text-muted small">({{ $rk->email }})</span>
+                                        {{ $rk->name }} <span class="text-muted small">({{ $rk->email }}){{ ! $rk->is_active ? ' [Inactive]' : '' }}</span>
                                     </label>
                                 </div>
                             @empty

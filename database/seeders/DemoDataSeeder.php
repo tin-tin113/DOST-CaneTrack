@@ -362,7 +362,7 @@ class DemoDataSeeder extends Seeder
             $activitiesData = [
                 [$plots['p1'], $cycles['c1_hist'], $maria, CultivationActivity::TYPE_LAND_PREPARATION, '2024-09-02', 'Deep plowing and two-pass harrowing across 2.75 ha.', 'Ramon Reyes', 'Soil moisture ideal'],
                 [$plots['p1'], $cycles['c1_hist'], $maria, CultivationActivity::TYPE_PLANTING, '2024-09-15', 'Manual furrow planting of Phil 2009-1969 cane points.', 'Ramon Reyes', '4 lacsa per hectare'],
-                [$plots['p1'], $cycles['c1_active'], $maria, CultivationActivity::TYPE_FERTILIZER_APPLICATION, '2025-10-18', 'First basal application of Complete 14-14-14 along ratoon rows.', 'Ramon Reyes', 'Applied after light rain'],
+                [$plots['p1'], $cycles['c1_active'], $maria, CultivationActivity::TYPE_FERTILIZER_APPLICATION, '2025-10-18', 'Side-dressing application of Urea 46-0-0 along ratoon rows.', 'Ramon Reyes', 'Applied after light rain'],
                 [$plots['p1'], $cycles['c1_active'], $maria, CultivationActivity::TYPE_WEEDING, '2025-11-28', 'Manual hand-weeding and off-barring.', 'Nelia Santos', 'Broadleaf weeds cleared'],
                 [$plots['p1'], $cycles['c1_active'], $maria, CultivationActivity::TYPE_IRRIGATION, '2026-03-12', 'Furrow gravity irrigation during dry spell.', 'Ramon Reyes', '6-hour canal run'],
                 [$plots['p2'], $cycles['c2_harvested'], $maria, CultivationActivity::TYPE_FERTILIZER_APPLICATION, '2025-05-14', 'Side-dressing of Urea 46-0-0 prior to hilling-up.', 'Ramon Reyes', 'Uniform coverage'],

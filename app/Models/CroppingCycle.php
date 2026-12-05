@@ -118,6 +118,29 @@ class CroppingCycle extends Model
         return __($key) !== $key ? __($key) : (self::STATUSES[$this->status] ?? ucfirst($this->status));
     }
 
+    public function statusBadgeClass(): string
+    {
+        return match ($this->status) {
+            self::STATUS_ACTIVE => 'badge-soft-success',
+            self::STATUS_PLANNED => 'badge-soft-info',
+            self::STATUS_HARVESTED => 'badge-soft-warning',
+            default => 'badge-soft-secondary',
+        };
+    }
+
+    public function cropTypeLabel(): string
+    {
+        if (! filled($this->crop_type)) {
+            return '';
+        }
+
+        $key = 'canetrack.crop_types.'.$this->crop_type;
+
+        return __($key) !== $key
+            ? __($key)
+            : (self::CROP_TYPES[$this->crop_type] ?? $this->crop_type);
+    }
+
     /**
      * @return array<string, string>
      */
@@ -148,9 +171,13 @@ class CroppingCycle extends Model
 
     public static function generateNextCode(): string
     {
-        $maxId = (int) static::query()->max('id');
+        $nextNumber = ((int) static::query()->max('id')) + 1;
         $year = now()->format('Y');
 
-        return sprintf('CYC-%s-%03d', $year, $maxId + 1);
+        while (static::query()->where('cycle_code', sprintf('CYC-%s-%03d', $year, $nextNumber))->exists()) {
+            $nextNumber++;
+        }
+
+        return sprintf('CYC-%s-%03d', $year, $nextNumber);
     }
 }

@@ -139,7 +139,7 @@
 </div>
 
 <!-- Reusable Delete Confirmation Modal -->
-<div class="modal fade" id="ctDeleteModal" tabindex="-1" aria-labelledby="ctDeleteModalLabel" aria-hidden="true">
+<div class="modal fade" id="ctDeleteModal" tabindex="-1" aria-labelledby="ctDeleteModalLabel" aria-hidden="true" data-delete-template="{{ __('canetrack.actions.delete_confirm_template') }}">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header border-bottom">

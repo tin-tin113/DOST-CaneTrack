@@ -135,9 +135,11 @@ class UserController extends Controller
             $user->update($updateData);
 
             if ($user->isRecordkeeper()) {
+                $existingAssigned = $user->assignedFarms()->pluck('farm_user.assigned_at', 'farms.id');
                 $syncData = [];
                 foreach ($validated['farm_ids'] ?? [] as $farmId) {
-                    $syncData[(int) $farmId] = ['assigned_at' => now()];
+                    $id = (int) $farmId;
+                    $syncData[$id] = ['assigned_at' => $existingAssigned->get($id) ?? now()];
                 }
                 $user->assignedFarms()->sync($syncData);
             } else {

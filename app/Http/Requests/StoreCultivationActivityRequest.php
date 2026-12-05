@@ -45,13 +45,19 @@ class StoreCultivationActivityRequest extends FormRequest
                 'integer',
                 'exists:cropping_cycles,id',
                 function (string $attribute, mixed $value, Closure $fail) use ($plotId): void {
-                    $matches = CroppingCycle::query()
+                    $cycle = CroppingCycle::query()
                         ->where('id', (int) $value)
                         ->where('farm_plot_id', $plotId)
-                        ->exists();
+                        ->first();
 
-                    if (! $matches) {
+                    if ($cycle === null) {
                         $fail('The selected cropping cycle does not belong to the chosen farm plot.');
+
+                        return;
+                    }
+
+                    if ($cycle->status === CroppingCycle::STATUS_CLOSED) {
+                        $fail('Cannot record or edit cultivation activities on a Closed cropping cycle.');
                     }
                 },
             ],

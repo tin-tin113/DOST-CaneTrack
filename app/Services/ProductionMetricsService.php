@@ -57,6 +57,22 @@ class ProductionMetricsService
             $linkedQuery->where('category', $filters['category']);
         }
 
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $directQuery->where(function (Builder $sub) use ($search): void {
+                $sub->where('description', 'like', "%{$search}%")
+                    ->orWhere('remarks', 'like', "%{$search}%");
+            });
+            $linkedQuery->where(function (Builder $sub) use ($search): void {
+                $sub->where('description', 'like', "%{$search}%")
+                    ->orWhere('remarks', 'like', "%{$search}%");
+            });
+            $inputQuery->where(function (Builder $sub) use ($search): void {
+                $sub->where('input_name', 'like', "%{$search}%")
+                    ->orWhere('remarks', 'like', "%{$search}%");
+            });
+        }
+
         $directTotal = $this->sumDecimal((clone $directQuery)->pluck('amount'), 2);
         $linkedTotal = $this->sumDecimal((clone $linkedQuery)->pluck('amount'), 2);
 
@@ -71,6 +87,12 @@ class ProductionMetricsService
         $combinedTotal = bcadd($directTotal, $inputTotal, 2);
 
         $byCategory = [];
+        $expenseLabels = ProductionExpense::localizedCategories();
+        $inputLabels = AgriculturalInput::localizedCategories();
+        $inputPrefix = __('canetrack.dashboard.input_cost_prefix');
+        if ($inputPrefix === 'canetrack.dashboard.input_cost_prefix') {
+            $inputPrefix = 'Input:';
+        }
 
         $directByCat = (clone $directQuery)
             ->get(['category', 'amount'])
@@ -81,7 +103,7 @@ class ProductionMetricsService
             if (bccomp($catTotal, '0.00', 2) > 0) {
                 $byCategory[] = [
                     'key' => 'expense_'.$category,
-                    'label' => ProductionExpense::CATEGORIES[$category] ?? ucfirst((string) $category),
+                    'label' => $expenseLabels[$category] ?? ucfirst((string) $category),
                     'source' => 'Direct Expense',
                     'total' => $catTotal,
                 ];
@@ -92,10 +114,10 @@ class ProductionMetricsService
             foreach ($inputRows->groupBy('input_category') as $inputCategory => $items) {
                 $catTotal = $this->sumDecimal($items->pluck('total_cost'), 2);
                 if (bccomp($catTotal, '0.00', 2) > 0) {
-                    $label = AgriculturalInput::CATEGORIES[$inputCategory] ?? ucfirst((string) $inputCategory);
+                    $label = $inputLabels[$inputCategory] ?? ucfirst((string) $inputCategory);
                     $byCategory[] = [
                         'key' => 'input_'.$inputCategory,
-                        'label' => 'Input: '.$label,
+                        'label' => $inputPrefix.' '.$label,
                         'source' => 'Agricultural Input',
                         'total' => $catTotal,
                     ];
@@ -129,13 +151,28 @@ class ProductionMetricsService
      */
     public function getHarvestSummary(User $user, array $filters = []): array
     {
-        $records = $this->applyRecordFilters(
+        $query = $this->applyRecordFilters(
             HarvestRecord::query()
                 ->accessibleBy($user)
                 ->with(['farmPlot.farm', 'croppingCycle']),
             $filters,
             'harvest_date'
-        )->get();
+        );
+
+        if (! empty($filters['unit'])) {
+            $query->where('unit', (string) $filters['unit']);
+        }
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $query->where(function (Builder $sub) use ($search): void {
+                $sub->where('remarks', 'like', "%{$search}%")
+                    ->orWhereHas('farmPlot', fn (Builder $p) => $p->where('name', 'like', "%{$search}%")->orWhere('plot_code', 'like', "%{$search}%"))
+                    ->orWhereHas('croppingCycle', fn (Builder $c) => $c->where('cycle_name', 'like', "%{$search}%")->orWhere('cycle_code', 'like', "%{$search}%"));
+            });
+        }
+
+        $records = $query->get();
 
         $totalKg = $this->sumDecimal($records->pluck('quantity_kg'), 3);
 

@@ -46,6 +46,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const deleteModal = new bootstrap.Modal(deleteModalEl);
         const deleteForm = document.getElementById('ctDeleteModalForm');
         const deleteMessage = document.getElementById('ctDeleteModalMessage');
+        const deleteTemplate = deleteModalEl.getAttribute('data-delete-template')
+            || 'Are you sure you want to permanently delete :label? This action cannot be undone.';
 
         document.querySelectorAll('[data-delete-url]').forEach((btn) => {
             btn.addEventListener('click', (event) => {
@@ -57,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     deleteForm.setAttribute('action', url);
                 }
                 if (deleteMessage) {
-                    deleteMessage.textContent = `Are you sure you want to permanently delete ${label}? This action cannot be undone.`;
+                    deleteMessage.textContent = deleteTemplate.replace(':label', label);
                 }
 
                 deleteModal.show();
@@ -65,7 +67,48 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 3. Plot -> Cropping Cycle cascading select filter
+    // 3. Farmer -> Farm Plot cascading select filter (Reports, runs before Plot -> Cycle)
+    document.querySelectorAll('select[data-farmer-select]').forEach((farmerSelect) => {
+        const targetId = farmerSelect.getAttribute('data-farmer-select');
+        const plotSelect = targetId ? document.getElementById(targetId) : null;
+        if (!plotSelect) {
+            return;
+        }
+
+        const allPlots = Array.from(plotSelect.querySelectorAll('option')).map((opt) => ({
+            value: opt.value,
+            text: opt.textContent,
+            farmerId: opt.getAttribute('data-farmer-id') || '',
+        }));
+
+        const syncPlots = () => {
+            const selectedFarmer = farmerSelect.value;
+            const currentPlot = plotSelect.value;
+            const filtered = allPlots.filter((opt) => opt.value === '' || selectedFarmer === '' || opt.farmerId === selectedFarmer);
+
+            plotSelect.innerHTML = '';
+            filtered.forEach((opt) => {
+                const optionEl = document.createElement('option');
+                optionEl.value = opt.value;
+                optionEl.textContent = opt.text;
+                if (opt.farmerId) {
+                    optionEl.setAttribute('data-farmer-id', opt.farmerId);
+                }
+                if (opt.value === currentPlot) {
+                    optionEl.selected = true;
+                }
+                plotSelect.appendChild(optionEl);
+            });
+        };
+
+        farmerSelect.addEventListener('change', () => {
+            syncPlots();
+            plotSelect.dispatchEvent(new Event('change'));
+        });
+        syncPlots();
+    });
+
+    // 3a. Plot -> Cropping Cycle cascading select filter
     document.querySelectorAll('select[data-plot-select]').forEach((plotSelect) => {
         const targetId = plotSelect.getAttribute('data-plot-select');
         const cycleSelect = targetId ? document.getElementById(targetId) : null;
@@ -77,6 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
             value: opt.value,
             text: opt.textContent,
             plotId: opt.getAttribute('data-plot-id') || '',
+            disabled: opt.disabled,
         }));
 
         const syncCycles = () => {
@@ -89,6 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const optionEl = document.createElement('option');
                 optionEl.value = opt.value;
                 optionEl.textContent = opt.text;
+                optionEl.disabled = opt.disabled;
                 if (opt.plotId) {
                     optionEl.setAttribute('data-plot-id', opt.plotId);
                 }
@@ -220,5 +265,59 @@ document.addEventListener('DOMContentLoaded', () => {
 
         selectEl.addEventListener('change', syncOtherVisibility);
         syncOtherVisibility();
+    });
+
+    // 8. Farm capacity helper on Farm Plot Create/Edit forms
+    const plotFarmSelect = document.getElementById('farm_id');
+    const plotCapacityHint = document.getElementById('farm_capacity_hint');
+    if (plotFarmSelect && plotCapacityHint) {
+        const updateCapacityHint = () => {
+            const selectedOpt = plotFarmSelect.options[plotFarmSelect.selectedIndex];
+            const totalArea = selectedOpt?.getAttribute('data-total-area');
+            const remainingArea = selectedOpt?.getAttribute('data-remaining-area');
+            if (totalArea && totalArea !== '') {
+                plotCapacityHint.textContent = `Remaining farm capacity: ${remainingArea} ha of ${totalArea} ha`;
+            } else if (plotFarmSelect.value) {
+                plotCapacityHint.textContent = 'Parent farm has no fixed total area cap.';
+            } else {
+                plotCapacityHint.textContent = '';
+            }
+        };
+
+        plotFarmSelect.addEventListener('change', updateCapacityHint);
+        updateCapacityHint();
+    }
+
+    // 9. Prevent accidental double-submission on POST/PUT/PATCH/DELETE forms
+    document.querySelectorAll('form').forEach((form) => {
+        const method = (form.getAttribute('method') || 'GET').toUpperCase();
+        if (method === 'GET') {
+            return;
+        }
+
+        form.addEventListener('submit', (event) => {
+            if (form.dataset.submitting === 'true') {
+                event.preventDefault();
+                return;
+            }
+            form.dataset.submitting = 'true';
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+            }
+        });
+    });
+
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) {
+            return;
+        }
+        document.querySelectorAll('form').forEach((form) => {
+            delete form.dataset.submitting;
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = false;
+            }
+        });
     });
 });

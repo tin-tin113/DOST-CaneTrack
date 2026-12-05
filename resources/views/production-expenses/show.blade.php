@@ -44,7 +44,7 @@
                 <dd class="col-sm-8">{{ $expense->remarks ?: '—' }}</dd>
 
                 <dt class="col-sm-4 text-muted">Recorded By</dt>
-                <dd class="col-sm-8">{{ $expense->recorder?->name ?? 'System' }}</dd>
+                <dd class="col-sm-8">{{ $expense->recorder?->name ?? 'Former User' }}</dd>
             </dl>
         </div>
     </div>

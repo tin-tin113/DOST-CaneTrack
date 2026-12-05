@@ -49,8 +49,13 @@ return [
         'kpi_active_cycles' => 'Aktibo nga Siklo sang Pagtanom',
         'kpi_cycles_link' => 'Tan-awon tanan nga siklo',
         'kpi_inputs' => 'Narekord nga Materyales / Input',
+        'kpi_inputs_link' => 'Tan-awon ang mga materyales',
         'kpi_expenses' => 'Kabug-usan nga Gasto',
+        'kpi_expenses_link' => 'Tan-awon ang mga gasto',
         'kpi_harvest' => 'Kabug-usan nga Ani',
+        'kpi_harvest_link' => 'Tan-awon ang mga ani',
+        'quick_record' => 'Madasig nga Pagrekord',
+        'input_cost_prefix' => 'Materyales:',
         'chart_harvest_cycle' => 'Kadakuon sang Ani kada Siklo',
         'chart_expenses_cat' => 'Narekord nga Gasto kada Kategorya',
         'chart_harvest_plot' => 'Kadakuon sang Ani kada Plot',
@@ -63,6 +68,7 @@ return [
 
     'actions' => [
         'confirm_deletion' => 'Kumpirmaha ang Pag-delete',
+        'delete_confirm_template' => 'Sigurado ka bala nga i-delete sing permanente ang :label? Indi na ini mabalik.',
         'cancel' => 'Kanselahon',
         'delete_record' => 'I-delete ang Rekord',
         'save' => 'I-save',

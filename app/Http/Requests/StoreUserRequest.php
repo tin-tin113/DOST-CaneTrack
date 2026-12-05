@@ -22,7 +22,7 @@ class StoreUserRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'string', 'email', 'max:150', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[\d\s+\-()]{7,30}$/'],
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'is_active' => ['sometimes', 'boolean'],
             'password' => ['required', 'confirmed', Password::min(8)],

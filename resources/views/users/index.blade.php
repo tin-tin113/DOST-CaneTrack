@@ -86,18 +86,21 @@
                                 </span>
                             </td>
                             <td class="text-end text-nowrap">
-                                <a href="{{ route('users.edit', $managedUser) }}" class="btn btn-sm btn-outline-primary" title="Edit">
+                                <a href="{{ route('users.show', $managedUser) }}" class="btn btn-sm btn-outline-secondary" title="View" aria-label="View user {{ $managedUser->name }}">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{{ route('users.edit', $managedUser) }}" class="btn btn-sm btn-outline-primary" title="Edit" aria-label="Edit user {{ $managedUser->name }}">
                                     <i class="bi bi-pencil"></i>
                                 </a>
                                 @if(auth()->id() !== $managedUser->id)
                                     <form method="POST" action="{{ route('users.toggle-status', $managedUser) }}" class="d-inline">
                                         @csrf
                                         @method('PATCH')
-                                        <button type="submit" class="btn btn-sm {{ $managedUser->is_active ? 'btn-outline-warning' : 'btn-outline-success' }}" title="{{ $managedUser->is_active ? 'Deactivate' : 'Activate' }}">
+                                        <button type="submit" class="btn btn-sm {{ $managedUser->is_active ? 'btn-outline-warning' : 'btn-outline-success' }}" title="{{ $managedUser->is_active ? 'Deactivate' : 'Activate' }}" aria-label="{{ $managedUser->is_active ? 'Deactivate' : 'Activate' }} user {{ $managedUser->name }}">
                                             <i class="bi {{ $managedUser->is_active ? 'bi-pause-circle' : 'bi-play-circle' }}"></i>
                                         </button>
                                     </form>
-                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('users.destroy', $managedUser) }}" data-delete-label="user account {{ $managedUser->name }}" title="Delete">
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('users.destroy', $managedUser) }}" data-delete-label="user account {{ $managedUser->name }}" title="Delete" aria-label="Delete user {{ $managedUser->name }}">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 @endif

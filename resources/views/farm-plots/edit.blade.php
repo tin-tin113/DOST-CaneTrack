@@ -28,7 +28,16 @@
                         <label for="farm_id" class="form-label fw-medium">Parent Farm <span class="text-danger">*</span></label>
                         <select id="farm_id" name="farm_id" class="form-select @error('farm_id') is-invalid @enderror" required>
                             @foreach($farms as $farm)
-                                <option value="{{ $farm->id }}" @selected(old('farm_id', $plot->farm_id) == $farm->id)>
+                                @php
+                                    $otherAllocated = (float) ($farm->plots_sum_area_hectares ?? 0) - ($farm->id === $plot->farm_id ? (float) $plot->area_hectares : 0);
+                                    $remaining = $farm->total_area_hectares !== null ? max(0, round((float) $farm->total_area_hectares - max(0, $otherAllocated), 2)) : null;
+                                @endphp
+                                <option
+                                    value="{{ $farm->id }}"
+                                    data-total-area="{{ $farm->total_area_hectares !== null ? number_format((float) $farm->total_area_hectares, 2, '.', '') : '' }}"
+                                    data-remaining-area="{{ $remaining !== null ? number_format($remaining, 2, '.', '') : '' }}"
+                                    @selected(old('farm_id', $plot->farm_id) == $farm->id)
+                                >
                                     {{ $farm->farm_code }} — {{ $farm->name }}
                                 </option>
                             @endforeach
@@ -39,6 +48,7 @@
                     <div class="col-md-3">
                         <label for="area_hectares" class="form-label fw-medium">Area (Hectares) <span class="text-danger">*</span></label>
                         <input type="number" step="0.01" min="0.01" id="area_hectares" name="area_hectares" value="{{ old('area_hectares', $plot->area_hectares) }}" class="form-control @error('area_hectares') is-invalid @enderror" required>
+                        <div id="farm_capacity_hint" class="form-text"></div>
                         @error('area_hectares')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
 

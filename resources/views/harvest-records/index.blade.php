@@ -43,12 +43,12 @@
         <div class="card-body">
             <form method="GET" action="{{ route('harvest-records.index') }}" class="row g-2 align-items-end">
                 <div class="col-md-3">
-                    <label for="search" class="form-label small fw-medium">Search Harvest</label>
+                    <label for="search" class="form-label small fw-medium">{{ __('canetrack.actions.search') }}</label>
                     <input type="text" id="search" name="search" value="{{ $filters['search'] }}" class="form-control form-control-sm" placeholder="Plot, cycle, or remarks...">
                 </div>
                 <div class="col-md-2">
                     <label for="farm_plot_id" class="form-label small fw-medium">Farm Plot</label>
-                    <select id="farm_plot_id" name="farm_plot_id" class="form-select form-select-sm">
+                    <select id="farm_plot_id" name="farm_plot_id" data-plot-select="cropping_cycle_id" class="form-select form-select-sm">
                         <option value="">All Plots</option>
                         @foreach($plots as $plot)
                             <option value="{{ $plot->id }}" @selected($filters['plotId'] == $plot->id)>{{ $plot->plot_code }} — {{ $plot->name }}</option>
@@ -60,7 +60,7 @@
                     <select id="cropping_cycle_id" name="cropping_cycle_id" class="form-select form-select-sm">
                         <option value="">All Cycles</option>
                         @foreach($cycles as $cycle)
-                            <option value="{{ $cycle->id }}" @selected($filters['cycleId'] == $cycle->id)>{{ $cycle->cycle_code }}</option>
+                            <option value="{{ $cycle->id }}" data-plot-id="{{ $cycle->farm_plot_id }}" @selected($filters['cycleId'] == $cycle->id)>{{ $cycle->cycle_code }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -73,9 +73,17 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-funnel me-1"></i>Filter</button>
-                    <a href="{{ route('harvest-records.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                <div class="col-6 col-md-1">
+                    <label for="date_from" class="form-label small fw-medium">From</label>
+                    <input type="date" id="date_from" name="date_from" value="{{ $filters['dateFrom'] }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-6 col-md-1">
+                    <label for="date_to" class="form-label small fw-medium">To</label>
+                    <input type="date" id="date_to" name="date_to" value="{{ $filters['dateTo'] }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1" title="{{ __('canetrack.actions.filter') }}" aria-label="{{ __('canetrack.actions.filter') }}"><i class="bi bi-funnel"></i></button>
+                    <a href="{{ route('harvest-records.index') }}" class="btn btn-outline-secondary btn-sm" title="{{ __('canetrack.actions.reset') }}" aria-label="{{ __('canetrack.actions.reset') }}"><i class="bi bi-arrow-counterclockwise"></i></a>
                 </div>
             </form>
         </div>
@@ -116,17 +124,17 @@
                                 <div class="fw-medium">{{ $harvest->croppingCycle?->cycle_code }}</div>
                                 <div class="text-muted">{{ $harvest->croppingCycle?->cycle_name }}</div>
                             </td>
-                            <td class="text-end text-nowrap small">{{ number_format((float) $harvest->quantity, 2) }} {{ $harvest->unit }}</td>
+                            <td class="text-end text-nowrap small">{{ \App\Models\HarvestRecord::formatDecimal($harvest->quantity) }} {{ $harvest->unit }}</td>
                             <td class="text-end text-nowrap fw-semibold text-success">{{ number_format((float) $harvest->quantity_kg, 1) }} kg</td>
                             <td class="text-end text-nowrap small">{{ number_format((float) \App\Models\HarvestRecord::kilogramsToMetricTons($harvest->quantity_kg), 3) }} MT</td>
                             <td class="small text-muted">{{ $harvest->remarks ?: '—' }}</td>
                             <td class="text-end text-nowrap">
-                                <a href="{{ route('harvest-records.show', $harvest) }}" class="btn btn-sm btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                                <a href="{{ route('harvest-records.show', $harvest) }}" class="btn btn-sm btn-outline-secondary" title="View" aria-label="View harvest"><i class="bi bi-eye"></i></a>
                                 @can('update', $harvest)
-                                    <a href="{{ route('harvest-records.edit', $harvest) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                                    <a href="{{ route('harvest-records.edit', $harvest) }}" class="btn btn-sm btn-outline-primary" title="Edit" aria-label="Edit harvest"><i class="bi bi-pencil"></i></a>
                                 @endcan
                                 @can('delete', $harvest)
-                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('harvest-records.destroy', $harvest) }}" data-delete-label="this harvest record" title="Delete"><i class="bi bi-trash"></i></button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('harvest-records.destroy', $harvest) }}" data-delete-label="this harvest record" title="Delete" aria-label="Delete harvest"><i class="bi bi-trash"></i></button>
                                 @endcan
                             </td>
                         </tr>

@@ -49,7 +49,7 @@
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span>Associated Farms &amp; Plots ({{ $farms->count() }})</span>
                     @can('create', \App\Models\Farm::class)
-                        <a href="{{ route('farms.create') }}" class="btn btn-sm btn-primary">
+                        <a href="{{ route('farms.create', ['farmer_id' => $farmer->id]) }}" class="btn btn-sm btn-primary">
                             <i class="bi bi-plus-lg me-1"></i>Add Farm
                         </a>
                     @endcan
@@ -88,7 +88,7 @@
                                                     <td>{{ $plot->name }}</td>
                                                     <td>{{ number_format((float) $plot->area_hectares, 2) }} ha</td>
                                                     <td>{{ $plot->sugarcane_variety ?: '—' }}</td>
-                                                    <td><span class="badge badge-soft-secondary">{{ $plot->statusLabel() }}</span></td>
+                                                    <td><span class="badge {{ $plot->statusBadgeClass() }}">{{ $plot->statusLabel() }}</span></td>
                                                 </tr>
                                             @endforeach
                                         </tbody>

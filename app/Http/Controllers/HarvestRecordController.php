@@ -48,8 +48,10 @@ class HarvestRecordController extends Controller
             ->withQueryString();
 
         $summary = $this->metrics->getHarvestSummary($user, [
+            'search' => $search,
             'farm_plot_id' => $plotId,
             'cropping_cycle_id' => $cycleId,
+            'unit' => $unit,
             'date_from' => $dateFrom,
             'date_to' => $dateTo,
         ]);

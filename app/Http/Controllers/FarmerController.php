@@ -20,7 +20,10 @@ class FarmerController extends Controller
 
         $farmers = Farmer::query()
             ->accessibleBy($request->user())
-            ->withCount(['farms', 'plots'])
+            ->withCount([
+                'farms' => fn ($query) => $query->accessibleBy($request->user()),
+                'plots' => fn ($query) => $query->accessibleBy($request->user()),
+            ])
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($sub) use ($search): void {
                     $sub->where('full_name', 'like', "%{$search}%")

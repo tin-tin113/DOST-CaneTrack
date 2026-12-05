@@ -5,6 +5,16 @@
 @section('page_subtitle', $farm->farm_code . ' — ' . $farm->location)
 
 @section('content')
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a href="{{ route('farms.index') }}" class="text-decoration-none">Farms &amp; Plots</a></li>
+            @if($farm->farmer)
+                <li class="breadcrumb-item"><a href="{{ route('farmers.show', $farm->farmer) }}" class="text-decoration-none">{{ $farm->farmer->full_name }}</a></li>
+            @endif
+            <li class="breadcrumb-item active" aria-current="page">{{ $farm->farm_code }}</li>
+        </ol>
+    </nav>
+
     <div class="row g-4">
         <div class="col-lg-4">
             <div class="ct-card">
@@ -84,11 +94,11 @@
                                     <td>{{ number_format((float) $plot->area_hectares, 2) }} ha</td>
                                     <td class="small">{{ $plot->sugarcane_variety ?: '—' }}</td>
                                     <td>{{ $plot->croppingCycles->count() }}</td>
-                                    <td><span class="badge badge-soft-secondary">{{ $plot->statusLabel() }}</span></td>
+                                    <td><span class="badge {{ $plot->statusBadgeClass() }}">{{ $plot->statusLabel() }}</span></td>
                                     <td class="text-end text-nowrap">
-                                        <a href="{{ route('farm-plots.show', $plot) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye"></i></a>
+                                        <a href="{{ route('farm-plots.show', $plot) }}" class="btn btn-sm btn-outline-secondary" title="View" aria-label="View plot {{ $plot->name }}"><i class="bi bi-eye"></i></a>
                                         @can('update', $plot)
-                                            <a href="{{ route('farm-plots.edit', $plot) }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                                            <a href="{{ route('farm-plots.edit', $plot) }}" class="btn btn-sm btn-outline-primary" title="Edit" aria-label="Edit plot {{ $plot->name }}"><i class="bi bi-pencil"></i></a>
                                         @endcan
                                     </td>
                                 </tr>

@@ -43,12 +43,12 @@
         <div class="card-body">
             <form method="GET" action="{{ route('production-expenses.index') }}" class="row g-2 align-items-end">
                 <div class="col-md-3">
-                    <label for="search" class="form-label small fw-medium">Search Expense</label>
+                    <label for="search" class="form-label small fw-medium">{{ __('canetrack.actions.search') }}</label>
                     <input type="text" id="search" name="search" value="{{ $filters['search'] }}" class="form-control form-control-sm" placeholder="Description or remarks...">
                 </div>
                 <div class="col-md-2">
                     <label for="farm_plot_id" class="form-label small fw-medium">Farm Plot</label>
-                    <select id="farm_plot_id" name="farm_plot_id" class="form-select form-select-sm">
+                    <select id="farm_plot_id" name="farm_plot_id" data-plot-select="cropping_cycle_id" class="form-select form-select-sm">
                         <option value="">All Plots</option>
                         @foreach($plots as $plot)
                             <option value="{{ $plot->id }}" @selected($filters['plotId'] == $plot->id)>{{ $plot->plot_code }} — {{ $plot->name }}</option>
@@ -60,7 +60,7 @@
                     <select id="cropping_cycle_id" name="cropping_cycle_id" class="form-select form-select-sm">
                         <option value="">All Cycles</option>
                         @foreach($cycles as $cycle)
-                            <option value="{{ $cycle->id }}" @selected($filters['cycleId'] == $cycle->id)>{{ $cycle->cycle_code }}</option>
+                            <option value="{{ $cycle->id }}" data-plot-id="{{ $cycle->farm_plot_id }}" @selected($filters['cycleId'] == $cycle->id)>{{ $cycle->cycle_code }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -73,9 +73,17 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1"><i class="bi bi-funnel me-1"></i>Filter</button>
-                    <a href="{{ route('production-expenses.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                <div class="col-6 col-md-1">
+                    <label for="date_from" class="form-label small fw-medium">From</label>
+                    <input type="date" id="date_from" name="date_from" value="{{ $filters['dateFrom'] }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-6 col-md-1">
+                    <label for="date_to" class="form-label small fw-medium">To</label>
+                    <input type="date" id="date_to" name="date_to" value="{{ $filters['dateTo'] }}" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-1 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1" title="{{ __('canetrack.actions.filter') }}" aria-label="{{ __('canetrack.actions.filter') }}"><i class="bi bi-funnel"></i></button>
+                    <a href="{{ route('production-expenses.index') }}" class="btn btn-outline-secondary btn-sm" title="{{ __('canetrack.actions.reset') }}" aria-label="{{ __('canetrack.actions.reset') }}"><i class="bi bi-arrow-counterclockwise"></i></a>
                 </div>
             </form>
         </div>
@@ -121,12 +129,12 @@
                             </td>
                             <td class="text-end text-nowrap fw-semibold">PHP {{ number_format((float) $expense->amount, 2) }}</td>
                             <td class="text-end text-nowrap">
-                                <a href="{{ route('production-expenses.show', $expense) }}" class="btn btn-sm btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                                <a href="{{ route('production-expenses.show', $expense) }}" class="btn btn-sm btn-outline-secondary" title="View" aria-label="View expense"><i class="bi bi-eye"></i></a>
                                 @can('update', $expense)
-                                    <a href="{{ route('production-expenses.edit', $expense) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                                    <a href="{{ route('production-expenses.edit', $expense) }}" class="btn btn-sm btn-outline-primary" title="Edit" aria-label="Edit expense"><i class="bi bi-pencil"></i></a>
                                 @endcan
                                 @can('delete', $expense)
-                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('production-expenses.destroy', $expense) }}" data-delete-label="this expense entry" title="Delete"><i class="bi bi-trash"></i></button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('production-expenses.destroy', $expense) }}" data-delete-label="this expense entry" title="Delete" aria-label="Delete expense"><i class="bi bi-trash"></i></button>
                                 @endcan
                             </td>
                         </tr>

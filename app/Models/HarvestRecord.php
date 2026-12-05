@@ -89,6 +89,23 @@ class HarvestRecord extends Model
         return bcdiv($kgStr, '1000', 3);
     }
 
+    public static function formatDecimal(string|int|float $value, int $minDecimals = 2, int $maxDecimals = 3): string
+    {
+        $formatted = number_format((float) $value, $maxDecimals, '.', ',');
+
+        if ($maxDecimals > $minDecimals) {
+            [$intPart, $decPart] = explode('.', $formatted);
+            $trimmed = rtrim($decPart, '0');
+            if (strlen($trimmed) < $minDecimals) {
+                $trimmed = str_pad($trimmed, $minDecimals, '0');
+            }
+
+            return $trimmed === '' ? $intPart : $intPart.'.'.$trimmed;
+        }
+
+        return $formatted;
+    }
+
     public function farmPlot(): BelongsTo
     {
         return $this->belongsTo(FarmPlot::class);

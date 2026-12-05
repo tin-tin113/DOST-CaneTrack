@@ -63,20 +63,12 @@
                 </thead>
                 <tbody>
                     @forelse($cycles as $cycle)
-                        @php
-                            $badgeClass = match($cycle->status) {
-                                'active' => 'badge-soft-success',
-                                'planned' => 'badge-soft-info',
-                                'harvested' => 'badge-soft-warning',
-                                default => 'badge-soft-secondary',
-                            };
-                        @endphp
                         <tr>
                             <td class="fw-semibold text-primary-ct text-nowrap">{{ $cycle->cycle_code }}</td>
                             <td>
                                 <a href="{{ route('cropping-cycles.show', $cycle) }}" class="text-decoration-none fw-medium text-dark">{{ $cycle->cycle_name }}</a>
                                 @if($cycle->crop_type)
-                                    <div class="small text-muted">{{ $cycle->crop_type }}</div>
+                                    <div class="small text-muted">{{ $cycle->cropTypeLabel() }}</div>
                                 @endif
                             </td>
                             <td class="small">
@@ -88,16 +80,17 @@
                             <td class="small text-nowrap">
                                 <span title="Activities">{{ $cycle->cultivation_activities_count }} act</span> &middot;
                                 <span title="Inputs">{{ $cycle->agricultural_inputs_count }} inp</span> &middot;
+                                <span title="Expenses">{{ $cycle->production_expenses_count }} exp</span> &middot;
                                 <span title="Harvests">{{ $cycle->harvest_records_count }} harv</span>
                             </td>
-                            <td><span class="badge {{ $badgeClass }}">{{ $cycle->statusLabel() }}</span></td>
+                            <td><span class="badge {{ $cycle->statusBadgeClass() }}">{{ $cycle->statusLabel() }}</span></td>
                             <td class="text-end text-nowrap">
-                                <a href="{{ route('cropping-cycles.show', $cycle) }}" class="btn btn-sm btn-outline-secondary" title="View"><i class="bi bi-eye"></i></a>
+                                <a href="{{ route('cropping-cycles.show', $cycle) }}" class="btn btn-sm btn-outline-secondary" title="View" aria-label="View cycle {{ $cycle->cycle_code }}"><i class="bi bi-eye"></i></a>
                                 @can('update', $cycle)
-                                    <a href="{{ route('cropping-cycles.edit', $cycle) }}" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+                                    <a href="{{ route('cropping-cycles.edit', $cycle) }}" class="btn btn-sm btn-outline-primary" title="Edit" aria-label="Edit cycle {{ $cycle->cycle_code }}"><i class="bi bi-pencil"></i></a>
                                 @endcan
                                 @can('delete', $cycle)
-                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('cropping-cycles.destroy', $cycle) }}" data-delete-label="cropping cycle {{ $cycle->cycle_code }}" title="Delete"><i class="bi bi-trash"></i></button>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ route('cropping-cycles.destroy', $cycle) }}" data-delete-label="cropping cycle {{ $cycle->cycle_code }}" title="Delete" aria-label="Delete cycle {{ $cycle->cycle_code }}"><i class="bi bi-trash"></i></button>
                                 @endcan
                             </td>
                         </tr>

@@ -130,6 +130,28 @@ class AgriculturalInput extends Model
         return $this->hasMany(ProductionExpense::class, 'agricultural_input_id');
     }
 
+    public function hasDependentRecords(): bool
+    {
+        return $this->linkedExpenses()->exists();
+    }
+
+    public static function formatDecimal(string|int|float $value, int $minDecimals = 2, int $maxDecimals = 3): string
+    {
+        $formatted = number_format((float) $value, $maxDecimals, '.', ',');
+
+        if ($maxDecimals > $minDecimals) {
+            [$intPart, $decPart] = explode('.', $formatted);
+            $trimmed = rtrim($decPart, '0');
+            if (strlen($trimmed) < $minDecimals) {
+                $trimmed = str_pad($trimmed, $minDecimals, '0');
+            }
+
+            return $trimmed === '' ? $intPart : $intPart.'.'.$trimmed;
+        }
+
+        return $formatted;
+    }
+
     public function scopeAccessibleBy(Builder $query, User $user): Builder
     {
         if ($user->isAdmin()) {

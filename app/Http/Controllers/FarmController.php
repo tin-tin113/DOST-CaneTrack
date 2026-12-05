@@ -71,7 +71,7 @@ class FarmController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         $this->authorize('create', Farm::class);
 
@@ -79,6 +79,7 @@ class FarmController extends Controller
             'suggestedCode' => Farm::generateNextCode(),
             'farmers' => Farmer::query()->orderBy('full_name')->get(),
             'recordkeepers' => User::query()->where('role', User::ROLE_RECORDKEEPER)->orderBy('name')->get(),
+            'selectedFarmerId' => $request->query('farmer_id'),
         ]);
     }
 
@@ -137,6 +138,7 @@ class FarmController extends Controller
             'farmers' => Farmer::query()->orderBy('full_name')->get(),
             'recordkeepers' => User::query()->where('role', User::ROLE_RECORDKEEPER)->orderBy('name')->get(),
             'assignedUserIds' => $farm->assignedUsers->pluck('id')->all(),
+            'allocatedPlotArea' => round((float) $farm->plots()->sum('area_hectares'), 2),
         ]);
     }
 
@@ -157,9 +159,11 @@ class FarmController extends Controller
                 'notes' => $validated['notes'] ?? null,
             ]);
 
+            $existingAssigned = $farm->assignedUsers()->pluck('farm_user.assigned_at', 'users.id');
             $syncData = [];
             foreach ($validated['recordkeeper_ids'] ?? [] as $userId) {
-                $syncData[(int) $userId] = ['assigned_at' => now()];
+                $id = (int) $userId;
+                $syncData[$id] = ['assigned_at' => $existingAssigned->get($id) ?? now()];
             }
             $farm->assignedUsers()->sync($syncData);
         });

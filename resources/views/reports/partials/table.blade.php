@@ -105,7 +105,7 @@
 @elseif($type === 'cycles')
     <div class="table-responsive">
         <table class="table table-hover mb-0">
-            <thead><tr><th>Cycle Code</th><th>Cycle Name</th><th>Plot</th><th>Farm</th><th>Planting</th><th>Expected Harvest</th><th>Actual Harvest</th><th>Status</th></tr></thead>
+            <thead><tr><th>Cycle Code</th><th>Cycle Name</th><th>Plot</th><th>Farm</th><th>Crop Type</th><th>Planting</th><th>Expected Harvest</th><th>Actual Harvest</th><th>Status</th></tr></thead>
             <tbody>
                 @forelse($reportData['rows'] as $c)
                     <tr>
@@ -113,13 +113,14 @@
                         <td>{{ $c->cycle_name }}</td>
                         <td class="small">{{ $c->farmPlot?->name }}</td>
                         <td class="small">{{ $c->farmPlot?->farm?->name }}</td>
+                        <td class="small">{{ $c->cropTypeLabel() ?: '—' }}</td>
                         <td class="small">{{ $c->planting_date->format('Y-m-d') }}</td>
                         <td class="small">{{ $c->expected_harvest_date->format('Y-m-d') }}</td>
                         <td class="small">{{ $c->actual_harvest_date?->format('Y-m-d') ?: '—' }}</td>
                         <td>{{ $c->statusLabel() }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="text-center py-4 text-muted">No cropping cycles found.</td></tr>
+                    <tr><td colspan="9" class="text-center py-4 text-muted">No cropping cycles found.</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -127,7 +128,7 @@
 @elseif($type === 'activities')
     <div class="table-responsive">
         <table class="table table-hover mb-0">
-            <thead><tr><th>Date</th><th>Plot</th><th>Cycle</th><th>Activity Type</th><th>Description</th><th>Responsible Person</th></tr></thead>
+            <thead><tr><th>Date</th><th>Plot</th><th>Cycle</th><th>Activity Type</th><th>Description</th><th>Responsible Person</th><th>Remarks</th></tr></thead>
             <tbody>
                 @forelse($reportData['rows'] as $a)
                     <tr>
@@ -137,9 +138,10 @@
                         <td class="small">{{ $a->activityTypeLabel() }}</td>
                         <td class="small">{{ $a->description }}</td>
                         <td class="small">{{ $a->responsible_person }}</td>
+                        <td class="small text-muted">{{ $a->remarks ?: '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="text-center py-4 text-muted">No cultivation activities found.</td></tr>
+                    <tr><td colspan="7" class="text-center py-4 text-muted">No cultivation activities found.</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -150,7 +152,7 @@
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-0">
-            <thead><tr><th>Date Used</th><th>Plot</th><th>Cycle</th><th>Input Name</th><th>Category</th><th class="text-end">Qty</th><th class="text-end">Unit Cost</th><th class="text-end">Total Cost</th></tr></thead>
+            <thead><tr><th>Date Used</th><th>Plot</th><th>Cycle</th><th>Input Name</th><th>Category</th><th class="text-end">Qty</th><th class="text-end">Unit Cost</th><th class="text-end">Total Cost</th><th>Remarks</th></tr></thead>
             <tbody>
                 @forelse($reportData['rows'] as $i)
                     <tr>
@@ -159,25 +161,31 @@
                         <td class="small">{{ $i->croppingCycle?->cycle_code }}</td>
                         <td class="small fw-medium">{{ $i->input_name }}</td>
                         <td class="small">{{ $i->categoryLabel() }}</td>
-                        <td class="text-end small">{{ number_format((float) $i->quantity, 2) }} {{ $i->unit }}</td>
+                        <td class="text-end small">{{ \App\Models\AgriculturalInput::formatDecimal($i->quantity) }} {{ $i->unit }}</td>
                         <td class="text-end small">PHP {{ number_format((float) $i->unit_cost, 2) }}</td>
                         <td class="text-end small fw-semibold">PHP {{ number_format((float) $i->total_cost, 2) }}</td>
+                        <td class="small text-muted">{{ $i->remarks ?: '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="text-center py-4 text-muted">No agricultural inputs found.</td></tr>
+                    <tr><td colspan="9" class="text-center py-4 text-muted">No agricultural inputs found.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
 @elseif($type === 'expenses')
-    <div class="p-3 border-bottom bg-light small d-flex flex-wrap gap-4">
+    <div class="p-3 border-bottom bg-light small d-flex flex-wrap gap-4 align-items-center">
         <span><strong>Direct Expenses:</strong> PHP {{ number_format((float) $reportData['summary']['direct_expenses'], 2) }}</span>
-        <span><strong>Agricultural Inputs:</strong> PHP {{ number_format((float) $reportData['summary']['agricultural_input_costs'], 2) }}</span>
+        <span>
+            <strong>Agricultural Inputs:</strong> PHP {{ number_format((float) $reportData['summary']['agricultural_input_costs'], 2) }}
+            @if(!empty($filters['category']))
+                <span class="text-muted">(Category filter applies to direct expenses only)</span>
+            @endif
+        </span>
         <span class="text-primary-ct"><strong>Combined Total (No Duplication):</strong> PHP {{ number_format((float) $reportData['summary']['total_recorded_expenses'], 2) }}</span>
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-0">
-            <thead><tr><th>Date</th><th>Plot</th><th>Cycle</th><th>Category</th><th>Description</th><th>Cost Source</th><th class="text-end">Amount (PHP)</th></tr></thead>
+            <thead><tr><th>Date</th><th>Plot</th><th>Cycle</th><th>Category</th><th>Description</th><th>Cost Source</th><th class="text-end">Amount (PHP)</th><th>Remarks</th></tr></thead>
             <tbody>
                 @forelse($reportData['rows'] as $e)
                     <tr>
@@ -188,9 +196,10 @@
                         <td class="small">{{ $e->description }}</td>
                         <td class="small">{{ $e->isLinkedToInput() ? 'Linked to Input (Excluded)' : 'Direct Expense' }}</td>
                         <td class="text-end small fw-semibold">PHP {{ number_format((float) $e->amount, 2) }}</td>
+                        <td class="small text-muted">{{ $e->remarks ?: '—' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="text-center py-4 text-muted">No production expenses found.</td></tr>
+                    <tr><td colspan="8" class="text-center py-4 text-muted">No production expenses found.</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -209,7 +218,7 @@
                         <td class="small text-nowrap">{{ $h->harvest_date->format('Y-m-d') }}</td>
                         <td class="small">{{ $h->farmPlot?->name }}</td>
                         <td class="small">{{ $h->croppingCycle?->cycle_code }}</td>
-                        <td class="text-end small">{{ number_format((float) $h->quantity, 2) }} {{ $h->unit }}</td>
+                        <td class="text-end small">{{ \App\Models\HarvestRecord::formatDecimal($h->quantity) }} {{ $h->unit }}</td>
                         <td class="text-end small fw-semibold">{{ number_format((float) $h->quantity_kg, 1) }}</td>
                         <td class="text-end small text-success fw-semibold">{{ number_format((float) \App\Models\HarvestRecord::kilogramsToMetricTons($h->quantity_kg), 3) }}</td>
                         <td class="small text-muted">{{ $h->remarks ?: '—' }}</td>

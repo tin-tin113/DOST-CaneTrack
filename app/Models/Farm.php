@@ -101,10 +101,19 @@ class Farm extends Model
         return __($key) !== $key ? __($key) : (self::STATUSES[$this->status] ?? ucfirst($this->status));
     }
 
+    public function statusBadgeClass(): string
+    {
+        return $this->status === self::STATUS_ACTIVE ? 'badge-soft-success' : 'badge-soft-secondary';
+    }
+
     public static function generateNextCode(): string
     {
-        $maxId = (int) static::query()->max('id');
+        $nextNumber = ((int) static::query()->max('id')) + 1;
 
-        return sprintf('FARM-%03d', $maxId + 1);
+        while (static::query()->where('farm_code', sprintf('FARM-%03d', $nextNumber))->exists()) {
+            $nextNumber++;
+        }
+
+        return sprintf('FARM-%03d', $nextNumber);
     }
 }

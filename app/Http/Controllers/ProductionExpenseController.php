@@ -48,6 +48,7 @@ class ProductionExpenseController extends Controller
             ->withQueryString();
 
         $summary = $this->metrics->getExpenseSummary($user, [
+            'search' => $search,
             'farm_plot_id' => $plotId,
             'cropping_cycle_id' => $cycleId,
             'category' => $category,

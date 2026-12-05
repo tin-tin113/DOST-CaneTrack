@@ -25,7 +25,7 @@
 
                 <div class="col-md-3">
                     <label for="farmer_id" class="form-label small fw-medium">Farmer</label>
-                    <select id="farmer_id" name="farmer_id" class="form-select form-select-sm">
+                    <select id="farmer_id" name="farmer_id" data-farmer-select="farm_plot_id" class="form-select form-select-sm">
                         <option value="">All Authorized Farmers</option>
                         @foreach($farmers as $farmer)
                             <option value="{{ $farmer->id }}" @selected($filters['farmer_id'] == $farmer->id)>{{ $farmer->full_name }}</option>
@@ -36,10 +36,10 @@
                 @if($type !== 'farmers')
                     <div class="col-md-3">
                         <label for="farm_plot_id" class="form-label small fw-medium">Farm Plot</label>
-                        <select id="farm_plot_id" name="farm_plot_id" class="form-select form-select-sm">
+                        <select id="farm_plot_id" name="farm_plot_id" data-plot-select="cropping_cycle_id" class="form-select form-select-sm">
                             <option value="">All Authorized Plots</option>
                             @foreach($plots as $plot)
-                                <option value="{{ $plot->id }}" @selected($filters['farm_plot_id'] == $plot->id)>{{ $plot->plot_code }} — {{ $plot->name }}</option>
+                                <option value="{{ $plot->id }}" data-farmer-id="{{ $plot->farm?->farmer_id }}" @selected($filters['farm_plot_id'] == $plot->id)>{{ $plot->plot_code }} — {{ $plot->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -51,7 +51,7 @@
                         <select id="cropping_cycle_id" name="cropping_cycle_id" class="form-select form-select-sm">
                             <option value="">All Cycles</option>
                             @foreach($cycles as $cycle)
-                                <option value="{{ $cycle->id }}" @selected($filters['cropping_cycle_id'] == $cycle->id)>{{ $cycle->cycle_code }} — {{ $cycle->cycle_name }}</option>
+                                <option value="{{ $cycle->id }}" data-plot-id="{{ $cycle->farm_plot_id }}" @selected($filters['cropping_cycle_id'] == $cycle->id)>{{ $cycle->cycle_code }} — {{ $cycle->cycle_name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -114,7 +114,7 @@
         </div>
 
         <div class="card-body p-0">
-            @include('reports.partials.table', ['type' => $type, 'reportData' => $reportData])
+            @include('reports.partials.table', ['type' => $type, 'reportData' => $reportData, 'filters' => $filters])
         </div>
     </div>
 @endsection

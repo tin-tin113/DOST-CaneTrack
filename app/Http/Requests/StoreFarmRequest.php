@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Farm;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +28,7 @@ class StoreFarmRequest extends FormRequest
             'status' => ['required', Rule::in(array_keys(Farm::STATUSES))],
             'notes' => ['nullable', 'string', 'max:2000'],
             'recordkeeper_ids' => ['nullable', 'array'],
-            'recordkeeper_ids.*' => ['integer', 'exists:users,id'],
+            'recordkeeper_ids.*' => ['integer', Rule::exists('users', 'id')->where('role', User::ROLE_RECORDKEEPER)],
         ];
     }
 }

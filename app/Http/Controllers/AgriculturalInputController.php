@@ -129,6 +129,12 @@ class AgriculturalInputController extends Controller
     {
         $this->authorize('delete', $agriculturalInput);
 
+        if ($agriculturalInput->hasDependentRecords()) {
+            return redirect()
+                ->route('agricultural-inputs.index')
+                ->with('error', "Cannot delete input '{$agriculturalInput->input_name}' because one or more production expense receipts are linked to it. Unlink or delete the linked expense record(s) first.");
+        }
+
         $agriculturalInput->delete();
 
         return redirect()

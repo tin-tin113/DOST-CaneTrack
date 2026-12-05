@@ -35,7 +35,7 @@
                 <dd class="col-sm-8">{{ $harvest->remarks ?: '—' }}</dd>
 
                 <dt class="col-sm-4 text-muted">Recorded By</dt>
-                <dd class="col-sm-8">{{ $harvest->recorder?->name ?? 'System' }}</dd>
+                <dd class="col-sm-8">{{ $harvest->recorder?->name ?? 'Former User' }}</dd>
             </dl>
         </div>
     </div>

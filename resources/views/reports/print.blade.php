@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,7 +17,7 @@
 <body>
     <div class="container-fluid">
         <div class="no-print d-flex justify-content-between align-items-center mb-3 p-3 bg-light border rounded">
-            <span class="small text-muted">Print-friendly report generated directly from live CaneTrack MySQL records.</span>
+            <span class="small text-muted">Print-friendly report generated directly from live CaneTrack database records.</span>
             <div class="d-flex gap-2">
                 <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">
                     <i class="bi bi-printer me-1"></i>Print / Save PDF
@@ -37,7 +37,7 @@
             </div>
         </div>
 
-        @include('reports.partials.table', ['type' => $type, 'reportData' => $reportData])
+        @include('reports.partials.table', ['type' => $type, 'reportData' => $reportData, 'filters' => $filters])
 
         <div class="mt-4 pt-3 border-top small text-muted d-flex justify-content-between">
             <span>CaneTrack Official Record Report</span>

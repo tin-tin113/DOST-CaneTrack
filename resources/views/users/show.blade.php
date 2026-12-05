@@ -7,7 +7,10 @@
     <div class="ct-card">
         <div class="card-header d-flex justify-content-between align-items-center">
             <span>{{ $managedUser->name }}</span>
-            <a href="{{ route('users.edit', $managedUser) }}" class="btn btn-sm btn-primary">Edit User</a>
+            <div class="d-flex gap-2">
+                <a href="{{ route('users.edit', $managedUser) }}" class="btn btn-sm btn-primary">Edit User</a>
+                <a href="{{ route('users.index') }}" class="btn btn-sm btn-outline-secondary">Back to Users</a>
+            </div>
         </div>
         <div class="card-body">
             <dl class="row mb-0">

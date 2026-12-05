@@ -29,8 +29,8 @@
                         <select id="cropping_cycle_id" name="cropping_cycle_id" data-cycle-select="agricultural_input_id" class="form-select @error('cropping_cycle_id') is-invalid @enderror" required>
                             <option value="">Select Cropping Cycle...</option>
                             @foreach($cycles as $cycle)
-                                <option value="{{ $cycle->id }}" data-plot-id="{{ $cycle->farm_plot_id }}" @selected(old('cropping_cycle_id', $selectedCycleId) == $cycle->id)>
-                                    {{ $cycle->cycle_code }} — {{ $cycle->cycle_name }}
+                                <option value="{{ $cycle->id }}" data-plot-id="{{ $cycle->farm_plot_id }}" @disabled($cycle->status === \App\Models\CroppingCycle::STATUS_CLOSED) @selected(old('cropping_cycle_id', $selectedCycleId) == $cycle->id)>
+                                    {{ $cycle->cycle_code }} — {{ $cycle->cycle_name }} ({{ $cycle->statusLabel() }})
                                 </option>
                             @endforeach
                         </select>
@@ -76,7 +76,7 @@
                                 </option>
                             @endforeach
                         </select>
-                        <div class="form-text">Leave as "None" for regular labor, equipment rental, or hauling expenses. Only select an input if logging a receipt for an input already recorded in Module 7.</div>
+                        <div class="form-text">Leave as "None" for regular labor, equipment rental, or hauling expenses. Only select an input if logging a receipt for an input already recorded in Agricultural Inputs.</div>
                         @error('agricultural_input_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
                     </div>
 
