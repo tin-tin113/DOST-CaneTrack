@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\CultivationActivityFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CultivationActivity extends Model
 {
     /** @use HasFactory<CultivationActivityFactory> */
-    use HasFactory;
+    use Auditable, HasFactory;
 
     public const TYPE_LAND_PREPARATION = 'land_preparation';
 
@@ -63,6 +64,15 @@ class CultivationActivity extends Model
         return [
             'activity_date' => 'date',
         ];
+    }
+
+    public function auditLabel(): string
+    {
+        $type = $this->activity_type === self::TYPE_OTHER && filled($this->other_activity_name)
+            ? $this->other_activity_name
+            : (self::ACTIVITY_TYPES[$this->activity_type] ?? $this->activity_type);
+
+        return "{$type} ({$this->activity_date?->format('Y-m-d')})";
     }
 
     public function farmPlot(): BelongsTo

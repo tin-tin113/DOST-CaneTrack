@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\CroppingCycleFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class CroppingCycle extends Model
 {
     /** @use HasFactory<CroppingCycleFactory> */
-    use HasFactory;
+    use Auditable, HasFactory;
 
     public const STATUS_PLANNED = 'planned';
 
@@ -72,6 +73,11 @@ class CroppingCycle extends Model
     public function farmPlot(): BelongsTo
     {
         return $this->belongsTo(FarmPlot::class);
+    }
+
+    public function auditLabel(): string
+    {
+        return "{$this->cycle_code} — {$this->cycle_name}";
     }
 
     public function cultivationActivities(): HasMany

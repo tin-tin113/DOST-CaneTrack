@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -13,7 +14,7 @@ use Illuminate\Support\Collection;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use Auditable, HasFactory, Notifiable;
 
     public const ROLE_ADMIN = 'admin';
 
@@ -158,5 +159,10 @@ class User extends Authenticatable
             ->where('id', $plotId)
             ->whereHas('farm.assignedUsers', fn ($query) => $query->where('users.id', $this->id))
             ->exists();
+    }
+
+    public function auditLabel(): string
+    {
+        return "{$this->name} ({$this->email})";
     }
 }

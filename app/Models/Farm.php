@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\FarmFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Farm extends Model
 {
     /** @use HasFactory<FarmFactory> */
-    use HasFactory;
+    use Auditable, HasFactory;
 
     public const STATUS_ACTIVE = 'active';
 
@@ -66,6 +67,11 @@ class Farm extends Model
     public function farmer(): BelongsTo
     {
         return $this->belongsTo(Farmer::class);
+    }
+
+    public function auditLabel(): string
+    {
+        return "{$this->farm_code} — {$this->name}";
     }
 
     public function plots(): HasMany

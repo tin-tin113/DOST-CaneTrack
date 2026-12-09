@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AgriculturalInputController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\CroppingCycleController;
@@ -73,9 +74,12 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 
-    // Module 1: User Management (Administrator Only)
+    // Module 1: User Management & Audit Logs (Administrator Only)
     Route::middleware('admin')->group(function (): void {
         Route::patch('/users/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
         Route::resource('users', UserController::class);
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+        Route::get('/audit-logs/{auditLog}', [AuditLogController::class, 'show'])->name('audit-logs.show');
     });
 });

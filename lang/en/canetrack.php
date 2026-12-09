@@ -20,6 +20,7 @@ return [
         'insights_admin' => 'Insights & Administration',
         'reports' => 'Reports',
         'user_management' => 'User Management',
+        'audit_logs' => 'Audit Logs',
         'logout' => 'Logout',
         'my_profile' => 'My Profile',
     ],

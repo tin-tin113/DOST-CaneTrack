@@ -20,6 +20,7 @@ return [
         'insights_admin' => 'Report kag Pagdumala',
         'reports' => 'Mga Report',
         'user_management' => 'Pagdumala sang User',
+        'audit_logs' => 'Rekord sang Pagbag-o (Audit)',
         'logout' => 'Mag-logout',
         'my_profile' => 'Akon Profile',
     ],

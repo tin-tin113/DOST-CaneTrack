@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\FarmPlotFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class FarmPlot extends Model
 {
     /** @use HasFactory<FarmPlotFactory> */
-    use HasFactory;
+    use Auditable, HasFactory;
 
     public const STATUS_ACTIVE = 'active';
 
@@ -55,6 +56,11 @@ class FarmPlot extends Model
     public function farm(): BelongsTo
     {
         return $this->belongsTo(Farm::class);
+    }
+
+    public function auditLabel(): string
+    {
+        return "{$this->plot_code} — {$this->name}";
     }
 
     public function croppingCycles(): HasMany

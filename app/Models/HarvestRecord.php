@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\HarvestRecordFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class HarvestRecord extends Model
 {
     /** @use HasFactory<HarvestRecordFactory> */
-    use HasFactory;
+    use Auditable, HasFactory;
 
     public const UNIT_KG = 'kg';
 
@@ -48,6 +49,11 @@ class HarvestRecord extends Model
         'quantity_kg',
         'remarks',
     ];
+
+    public function auditLabel(): string
+    {
+        return "{$this->quantity} {$this->unit} ({$this->harvest_date?->format('Y-m-d')})";
+    }
 
     /**
      * @return array<string, string>

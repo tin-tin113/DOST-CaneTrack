@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\ProductionExpenseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ProductionExpense extends Model
 {
     /** @use HasFactory<ProductionExpenseFactory> */
-    use HasFactory;
+    use Auditable, HasFactory;
 
     public const CATEGORY_LABOR = 'labor';
 
@@ -54,6 +55,13 @@ class ProductionExpense extends Model
         'expense_date',
         'remarks',
     ];
+
+    public function auditLabel(): string
+    {
+        $category = self::CATEGORIES[$this->category] ?? $this->category;
+
+        return "{$category}: ₱".number_format((float) $this->amount, 2);
+    }
 
     /**
      * @return array<string, string>

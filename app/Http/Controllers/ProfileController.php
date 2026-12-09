@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -48,6 +49,12 @@ class ProfileController extends Controller
         $request->user()->update([
             'password' => Hash::make($validated['password']),
         ]);
+
+        AuditLog::record(
+            event: AuditLog::EVENT_PASSWORD_CHANGED,
+            auditable: $request->user(),
+            actor: $request->user(),
+        );
 
         return redirect()
             ->route('profile.edit')

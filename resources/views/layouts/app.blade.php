@@ -77,6 +77,10 @@
                     <i class="bi bi-shield-lock"></i>
                     <span>{{ __('canetrack.nav.user_management') }}</span>
                 </a>
+                <a href="{{ route('audit-logs.index') }}" class="ct-nav-link {{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">
+                    <i class="bi bi-journal-text"></i>
+                    <span>{{ __('canetrack.nav.audit_logs') }}</span>
+                </a>
             @endif
             <form method="POST" action="{{ route('logout') }}" class="mt-2 pt-2 border-top border-white border-opacity-10">
                 @csrf

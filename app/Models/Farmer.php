@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\FarmerFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 class Farmer extends Model
 {
     /** @use HasFactory<FarmerFactory> */
-    use HasFactory;
+    use Auditable, HasFactory;
 
     public const STATUS_ACTIVE = 'active';
 
@@ -66,6 +67,11 @@ class Farmer extends Model
     public function farms(): HasMany
     {
         return $this->hasMany(Farm::class);
+    }
+
+    public function auditLabel(): string
+    {
+        return "{$this->farmer_code} — {$this->full_name}";
     }
 
     public function plots(): HasManyThrough

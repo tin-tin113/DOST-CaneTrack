@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\AgriculturalInputFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class AgriculturalInput extends Model
 {
     /** @use HasFactory<AgriculturalInputFactory> */
-    use HasFactory;
+    use Auditable, HasFactory;
 
     public const CATEGORY_FERTILIZER = 'fertilizer';
 
@@ -62,6 +63,11 @@ class AgriculturalInput extends Model
         'date_used',
         'remarks',
     ];
+
+    public function auditLabel(): string
+    {
+        return "{$this->input_name} ({$this->quantity} {$this->unit})";
+    }
 
     /**
      * @return array<string, string>
