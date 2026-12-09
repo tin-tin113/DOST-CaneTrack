@@ -56,10 +56,8 @@ class AiAdvisoryService
     public function answerQuestion(ForecastRun $run, string $question, string $locale = 'en'): array
     {
         $apiKey = trim((string) config('services.gemini.api_key', ''));
-        $model = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
 
         if ($apiKey !== '') {
-            $start = microtime(true);
             $languageInstruction = $locale === 'hil'
                 ? 'Respond in clear, natural Hiligaynon (Ilonggo) suitable for Negros Occidental sugarcane farmers, keeping technical terms like SARIMA, MAPE, MAE, RMSE, MT, and PHP readable.'
                 : 'Respond in clear, concise English suitable for sugarcane farm managers and academic evaluators.';
@@ -91,43 +89,33 @@ class AiAdvisoryService
                 .'FORECAST DATA: '.json_encode($dataPayload)."\n\n"
                 .'USER QUESTION: '.$question;
 
-            try {
-                $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-                $response = Http::timeout(30)
-                    ->withHeaders([
-                        'Content-Type' => 'application/json',
-                        'x-goog-api-key' => $apiKey,
-                    ])
-                    ->post($endpoint, [
-                        'contents' => [
-                            [
-                                'parts' => [
-                                    ['text' => $prompt],
-                                ],
+            $gemini = $this->sendGeminiRequest(
+                $apiKey,
+                [
+                    'contents' => [
+                        [
+                            'parts' => [
+                                ['text' => $prompt],
                             ],
                         ],
-                        'generationConfig' => [
-                            'temperature' => 0.4,
-                        ],
-                    ]);
+                    ],
+                    'generationConfig' => [
+                        'temperature' => 0.4,
+                    ],
+                ],
+                'forecast Q&A'
+            );
 
-                $latencyMs = (int) round((microtime(true) - $start) * 1000);
-
-                if ($response->successful()) {
-                    $text = $this->extractNonThoughtText($response->json());
-                    if ($text !== '') {
-                        return [
-                            'provider' => 'gemini',
-                            'model' => $model,
-                            'latency_ms' => $latencyMs,
-                            'answer' => $text,
-                        ];
-                    }
+            if ($gemini !== null) {
+                $text = $this->extractNonThoughtText($gemini['json']);
+                if ($text !== '') {
+                    return [
+                        'provider' => 'gemini',
+                        'model' => $gemini['model'],
+                        'latency_ms' => $gemini['latency_ms'],
+                        'answer' => $text,
+                    ];
                 }
-            } catch (\Throwable $e) {
-                Log::warning('Gemini forecast Q&A failed; using offline fallback.', [
-                    'message' => $e->getMessage(),
-                ]);
             }
         }
 
@@ -148,10 +136,6 @@ class AiAdvisoryService
         array $context,
         string $locale,
     ): ?array {
-        $start = microtime(true);
-        $model = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
-        $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-
         $unit = $metric === ForecastRun::METRIC_EXPENSES_PHP ? 'PHP' : 'Metric Tons (MT)';
         $metricName = ForecastRun::METRICS[$metric] ?? $metric;
         $languageNote = $locale === 'hil'
@@ -189,78 +173,144 @@ class AiAdvisoryService
             ."Provide 3 to 4 concrete recommendations grounded in the numbers.\n\n"
             .'DATA: '.json_encode($promptPayload);
 
-        try {
-            $response = Http::timeout(30)
-                ->withHeaders([
-                    'Content-Type' => 'application/json',
-                    'x-goog-api-key' => $apiKey,
-                ])
-                ->post($endpoint, [
-                    'contents' => [
-                        [
-                            'parts' => [
-                                ['text' => $prompt],
-                            ],
+        $gemini = $this->sendGeminiRequest(
+            $apiKey,
+            [
+                'contents' => [
+                    [
+                        'parts' => [
+                            ['text' => $prompt],
                         ],
                     ],
-                    'generationConfig' => [
-                        'temperature' => 0.45,
-                        'responseMimeType' => 'application/json',
-                    ],
-                ]);
+                ],
+                'generationConfig' => [
+                    'temperature' => 0.45,
+                    'responseMimeType' => 'application/json',
+                ],
+            ],
+            'forecast advisory'
+        );
 
-            $latencyMs = (int) round((microtime(true) - $start) * 1000);
-
-            if (! $response->successful()) {
-                Log::warning('Gemini API returned non-200 status for CaneTrack forecast advisory.', [
-                    'status' => $response->status(),
-                    'model' => $model,
-                ]);
-
-                return null;
-            }
-
-            $text = $this->extractNonThoughtText($response->json());
-            $text = trim(preg_replace('/^```(?:json)?|```$/m', '', $text) ?? $text);
-            $parsed = json_decode($text, true);
-
-            if (! is_array($parsed) || empty($parsed['summary']) || ! is_array($parsed['recommendations'] ?? null)) {
-                return null;
-            }
-
-            $recommendations = [];
-            foreach (array_slice($parsed['recommendations'], 0, 5) as $item) {
-                if (! is_array($item) || empty($item['title']) || empty($item['detail'])) {
-                    continue;
-                }
-                $priority = in_array($item['priority'] ?? '', ['high', 'medium', 'info'], true)
-                    ? (string) $item['priority']
-                    : 'medium';
-                $recommendations[] = [
-                    'title' => (string) $item['title'],
-                    'detail' => (string) $item['detail'],
-                    'priority' => $priority,
-                ];
-            }
-
-            if ($recommendations === []) {
-                return null;
-            }
-
-            return [
-                'provider' => 'gemini',
-                'model' => $model,
-                'latency_ms' => $latencyMs,
-                'summary' => trim((string) $parsed['summary']),
-                'recommendations' => $recommendations,
-            ];
-        } catch (\Throwable $e) {
-            Log::warning('Gemini API advisory failed; falling back to offline advisor.', [
-                'message' => $e->getMessage(),
-            ]);
-
+        if ($gemini === null) {
             return null;
         }
+
+        $text = $this->extractNonThoughtText($gemini['json']);
+        $text = trim(preg_replace('/^```(?:json)?|```$/m', '', $text) ?? $text);
+        $parsed = json_decode($text, true);
+
+        if (! is_array($parsed) || empty($parsed['summary']) || ! is_array($parsed['recommendations'] ?? null)) {
+            return null;
+        }
+
+        $recommendations = [];
+        foreach (array_slice($parsed['recommendations'], 0, 5) as $item) {
+            if (! is_array($item) || empty($item['title']) || empty($item['detail'])) {
+                continue;
+            }
+            $priority = in_array($item['priority'] ?? '', ['high', 'medium', 'info'], true)
+                ? (string) $item['priority']
+                : 'medium';
+            $recommendations[] = [
+                'title' => (string) $item['title'],
+                'detail' => (string) $item['detail'],
+                'priority' => $priority,
+            ];
+        }
+
+        if ($recommendations === []) {
+            return null;
+        }
+
+        return [
+            'provider' => 'gemini',
+            'model' => $gemini['model'],
+            'latency_ms' => $gemini['latency_ms'],
+            'summary' => trim((string) $parsed['summary']),
+            'recommendations' => $recommendations,
+        ];
+    }
+
+    /**
+     * Send a request to Google Gemini with automatic retry on transient overload (503/429)
+     * and seamless fallback across configured backup Gemini models.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{model: string, json: mixed, latency_ms: int}|null
+     */
+    private function sendGeminiRequest(string $apiKey, array $payload, string $contextLabel): ?array
+    {
+        $primary = trim((string) config('services.gemini.model', 'gemini-3.5-flash-lite'));
+        $fallbacks = (array) config('services.gemini.fallback_models', ['gemini-2.5-flash-lite', 'gemini-2.5-flash']);
+
+        $models = array_values(array_unique(array_filter(array_merge([$primary], $fallbacks), fn ($m) => is_string($m) && trim($m) !== '')));
+        $start = microtime(true);
+
+        foreach ($models as $index => $model) {
+            $attempts = $index === 0 ? 2 : 1;
+
+            for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+                try {
+                    $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
+                    $response = Http::timeout(25)
+                        ->withHeaders([
+                            'Content-Type' => 'application/json',
+                            'x-goog-api-key' => $apiKey,
+                        ])
+                        ->post($endpoint, $payload);
+
+                    if ($response->successful()) {
+                        return [
+                            'model' => $model,
+                            'json' => $response->json(),
+                            'latency_ms' => (int) round((microtime(true) - $start) * 1000),
+                        ];
+                    }
+
+                    $status = $response->status();
+                    Log::warning("Gemini API returned non-200 status for CaneTrack {$contextLabel}.", [
+                        'status' => $status,
+                        'model' => $model,
+                        'attempt' => $attempt,
+                    ]);
+
+                    // Auth/bad-request errors won't be fixed by trying backup models
+                    if (in_array($status, [400, 401, 403], true)) {
+                        return null;
+                    }
+
+                    // Transient overload / rate-limit: brief pause before retrying primary once
+                    if ($attempt < $attempts && in_array($status, [429, 500, 502, 503, 504], true)) {
+                        if (! app()->runningUnitTests()) {
+                            usleep(300_000);
+                        }
+
+                        continue;
+                    }
+
+                    // Otherwise move on to the next fallback Gemini model
+                    break;
+                } catch (\Throwable $e) {
+                    Log::warning("Gemini API {$contextLabel} request failed.", [
+                        'model' => $model,
+                        'attempt' => $attempt,
+                        'message' => $e->getMessage(),
+                    ]);
+
+                    if ($attempt < $attempts) {
+                        if (! app()->runningUnitTests()) {
+                            usleep(300_000);
+                        }
+
+                        continue;
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        return null;
     }
 
     private function extractNonThoughtText(mixed $payload): string

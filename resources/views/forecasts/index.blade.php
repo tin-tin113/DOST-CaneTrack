@@ -22,6 +22,13 @@
         color: #fff !important;
         border-color: var(--ct-primary) !important;
     }
+    .ct-tooltip-wide .tooltip-inner {
+        max-width: 320px;
+        text-align: left;
+        padding: 0.6rem 0.75rem;
+        font-size: 0.74rem;
+        line-height: 1.45;
+    }
     @media (min-width: 992px) {
         .ct-ai-sticky {
             position: sticky;
@@ -93,28 +100,26 @@
         </div>
     @endif
 
-    <!-- Forecast Settings Card (Above the Fold) -->
+    <!-- Forecast Settings Card (Compact Single Row Above the Fold) -->
     <div class="ct-card mb-3 no-print">
-        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div>
-                <i class="bi bi-sliders text-primary-ct me-2"></i>
+        <div class="card-header py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-sliders text-primary-ct"></i>
                 <span class="fw-semibold">{{ __('canetrack.forecasts.settings_title') }}</span>
-                <span class="small text-muted ms-2 d-none d-sm-inline">{{ __('canetrack.forecasts.settings_subtitle') }}</span>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.76rem;" type="button" data-bs-toggle="collapse" data-bs-target="#pipelineOverview" aria-expanded="false" aria-controls="pipelineOverview">
+                <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;" type="button" data-bs-toggle="collapse" data-bs-target="#pipelineOverview" aria-expanded="false" aria-controls="pipelineOverview">
                     <i class="bi bi-diagram-3 me-1"></i>{{ __('canetrack.forecasts.how_it_works') }}
                 </button>
-                <span class="badge bg-light text-dark border"><i class="bi bi-arrow-repeat text-primary-ct me-1"></i>{{ __('canetrack.forecasts.auto_updates') }}</span>
                 @if($geminiConfigured)
-                    <span class="badge bg-primary-soft"><i class="bi bi-stars me-1"></i>{{ __('canetrack.forecasts.ai_gemini_active') }}</span>
+                    <span class="badge bg-primary-soft" style="font-size: 0.72rem;"><i class="bi bi-stars me-1"></i>Gemini AI</span>
                 @else
-                    <span class="badge badge-soft-info" title="Add GEMINI_API_KEY in .env to enable Gemini AI; automatic offline advisor is active."><i class="bi bi-cpu me-1"></i>{{ __('canetrack.forecasts.ai_offline_active') }}</span>
+                    <span class="badge badge-soft-info" style="font-size: 0.72rem;" title="Add GEMINI_API_KEY in .env to enable Gemini AI; automatic offline advisor is active."><i class="bi bi-cpu me-1"></i>Offline Advisor</span>
                 @endif
             </div>
         </div>
 
-        <!-- Collapsible 3-Step Pipeline Overview (keeps KPIs & Chart above the fold) -->
+        <!-- Collapsible 3-Step Pipeline Overview -->
         <div class="collapse border-bottom bg-light" id="pipelineOverview">
             <div class="p-3">
                 <div class="row g-2">
@@ -146,11 +151,15 @@
                         </div>
                     </div>
                 </div>
+                <div class="small text-muted mt-2 pt-2 border-top" style="font-size: 0.75rem;">
+                    <i class="bi bi-arrow-repeat text-primary-ct me-1"></i>
+                    {{ __('canetrack.forecasts.auto_updates') }} &middot; Seasonal SARIMA uses &ge; 24 monthly periods (<em>s</em> = 12) or &ge; 8 quarterly periods (<em>s</em> = 4).
+                </div>
             </div>
         </div>
 
-        <div class="card-body py-3">
-            <form method="POST" action="{{ route('forecasts.store') }}" id="forecastForm" class="row g-3 align-items-end">
+        <div class="card-body py-2 px-3">
+            <form method="POST" action="{{ route('forecasts.store') }}" id="forecastForm" class="row g-2 align-items-end">
                 @csrf
 
                 @php
@@ -162,8 +171,8 @@
                     );
                 @endphp
 
-                <div class="col-md-3">
-                    <label for="scope" class="form-label small fw-semibold mb-1">{{ __('canetrack.forecasts.field_scope') }}</label>
+                <div class="col-md-6 col-xl-3">
+                    <label for="scope" class="form-label mb-1 fw-semibold text-muted" style="font-size: 0.74rem;">{{ __('canetrack.forecasts.field_scope') }}</label>
                     <select id="scope" name="scope" class="form-select form-select-sm">
                         @if($hasPsaBenchmark)
                             <optgroup label="{{ __('canetrack.forecasts.group_psa') }}">
@@ -183,11 +192,11 @@
                     </select>
                 </div>
 
-                <div class="col-md-3">
-                    <label for="target_metric" class="form-label small fw-semibold mb-1 d-flex align-items-center justify-content-between">
+                <div class="col-md-6 col-xl-2">
+                    <label for="target_metric" class="form-label mb-1 fw-semibold text-muted d-flex align-items-center justify-content-between" style="font-size: 0.74rem;">
                         <span>{{ __('canetrack.forecasts.field_metric') }}</span>
-                        <span id="metricLockBadge" class="badge bg-light text-muted border d-none" style="font-size: 0.65rem;">
-                            <i class="bi bi-lock-fill me-1"></i>{{ __('canetrack.forecasts.psa_locked_hint') }}
+                        <span id="metricLockBadge" class="text-muted d-none" style="font-size: 0.66rem;" title="{{ __('canetrack.forecasts.psa_locked_hint') }}">
+                            <i class="bi bi-lock-fill"></i>
                         </span>
                     </label>
                     <select id="target_metric" name="target_metric" class="form-select form-select-sm">
@@ -198,11 +207,11 @@
                     <input type="hidden" id="target_metric_locked" name="target_metric" value="harvest_mt" disabled>
                 </div>
 
-                <div class="col-md-3">
-                    <label for="frequency" class="form-label small fw-semibold mb-1 d-flex align-items-center justify-content-between">
+                <div class="col-md-4 col-xl-2">
+                    <label for="frequency" class="form-label mb-1 fw-semibold text-muted d-flex align-items-center justify-content-between" style="font-size: 0.74rem;">
                         <span>{{ __('canetrack.forecasts.field_frequency') }}</span>
-                        <span id="freqLockBadge" class="badge bg-light text-muted border d-none" style="font-size: 0.65rem;">
-                            <i class="bi bi-lock-fill me-1"></i>{{ __('canetrack.forecasts.psa_locked_hint') }}
+                        <span id="freqLockBadge" class="text-muted d-none" style="font-size: 0.66rem;" title="{{ __('canetrack.forecasts.psa_locked_hint') }}">
+                            <i class="bi bi-lock-fill"></i>
                         </span>
                     </label>
                     <select id="frequency" name="frequency" class="form-select form-select-sm">
@@ -213,8 +222,8 @@
                     <input type="hidden" id="frequency_locked" name="frequency" value="quarterly" disabled>
                 </div>
 
-                <div class="col-md-3">
-                    <label for="horizon" class="form-label small fw-semibold mb-1">{{ __('canetrack.forecasts.field_horizon') }}</label>
+                <div class="col-md-4 col-xl-2">
+                    <label for="horizon" class="form-label mb-1 fw-semibold text-muted" style="font-size: 0.74rem;">{{ __('canetrack.forecasts.field_horizon') }}</label>
                     <select id="horizon" name="horizon" class="form-select form-select-sm">
                         @foreach([3, 4, 6, 8, 12] as $h)
                             <option value="{{ $h }}" data-horizon="{{ $h }}" @selected((int) old('horizon', $activeRun?->horizon ?? 6) === $h)>Next {{ $h }} Months</option>
@@ -222,14 +231,15 @@
                     </select>
                 </div>
 
-                <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
-                    <div id="scopeHelpNote" class="small text-muted">
-                        <i class="bi bi-database-check text-primary-ct me-1"></i>
-                        <strong>Data Source:</strong> CaneTrack Database &middot; Seasonal SARIMA uses &ge; 24 monthly periods (<em>s</em> = 12) or &ge; 8 quarterly periods (<em>s</em> = 4).
-                    </div>
-                    <button type="submit" id="generateForecastBtn" class="btn btn-primary btn-sm px-3 flex-shrink-0">
+                <div class="col-md-4 col-xl-3">
+                    <button type="submit" id="generateForecastBtn" class="btn btn-primary btn-sm w-100">
                         <i class="bi bi-graph-up-arrow me-1"></i>{{ __('canetrack.forecasts.generate_btn') }}
                     </button>
+                </div>
+
+                <div id="scopeHelpNote" class="col-12 d-none text-success pt-1" style="font-size: 0.75rem;">
+                    <i class="bi bi-patch-check-fill me-1"></i>
+                    <strong>Regional Benchmark (PSA OpenSTAT, 2015–2023)</strong> &mdash; fixed to Quarterly Harvest Yield (MT).
                 </div>
             </form>
         </div>
@@ -269,6 +279,12 @@
                 $mape !== null && $mape < 50 => 'badge-soft-warning',
                 default => 'badge-soft-danger',
             };
+            $ratingTextClass = match (true) {
+                $mape !== null && $mape < 10 => 'text-success',
+                $mape !== null && $mape < 20 => 'text-primary-ct',
+                $mape !== null && $mape < 50 => 'text-warning-emphasis',
+                default => 'text-danger',
+            };
             $histSeries = $activeRun->historical_series ?? [];
             $histCount = count($histSeries);
             $lastHistoricalVal = $histCount > 0 ? (float) ($histSeries[$histCount - 1]['value'] ?? 0) : null;
@@ -286,77 +302,120 @@
             </div>
         @endif
 
-        <!-- Active Run Banner -->
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <!-- Compact Active Run Context Line -->
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 px-1 small text-muted">
             <div class="d-flex flex-wrap align-items-center gap-2">
                 @if($activeRun->data_source === \App\Models\ForecastRun::SOURCE_PSA_BENCHMARK)
-                    <span class="badge badge-soft-success px-2 py-1"><i class="bi bi-patch-check-fill me-1"></i>{{ __('canetrack.forecasts.badge_psa') }}</span>
+                    <span class="badge badge-soft-success"><i class="bi bi-patch-check-fill me-1"></i>{{ __('canetrack.forecasts.badge_psa') }}</span>
                 @else
-                    <span class="badge bg-primary-soft px-2 py-1"><i class="bi bi-database me-1"></i>{{ __('canetrack.forecasts.badge_db') }}</span>
+                    <span class="badge bg-primary-soft"><i class="bi bi-database me-1"></i>{{ __('canetrack.forecasts.badge_db') }}</span>
                 @endif
-                <span class="badge bg-light text-dark border px-2 py-1"><i class="bi bi-bar-chart-line me-1"></i>{{ $activeRun->metricLabel() }}</span>
-                <span class="badge bg-light text-dark border px-2 py-1"><i class="bi bi-geo-alt me-1"></i>{{ $activeRun->source_label }}</span>
-                <span class="badge bg-light text-dark border px-2 py-1"><i class="bi bi-calendar3 me-1"></i>{{ ucfirst($activeRun->frequency) }} &middot; Next {{ $activeRun->horizon }} {{ $periodUnit }}</span>
+                <span class="fw-medium text-dark">{{ $activeRun->source_label }}</span>
+                <span>&middot; {{ $activeRun->metricLabel() }}</span>
+                <span>&middot; {{ ucfirst($activeRun->frequency) }} ({{ $activeRun->horizon }} {{ strtolower($periodUnit) }})</span>
             </div>
-            <div class="small text-muted">
+            <div style="font-size: 0.78rem;">
                 Run #{{ $activeRun->id }} &middot; {{ $activeRun->created_at->format('M d, Y h:i A') }}
             </div>
         </div>
 
-        <!-- KPI Summary Cards -->
-        <div class="row g-3 mb-4">
+        <!-- Compact Balanced KPI Summary Cards -->
+        <div class="row g-3 mb-3">
             <div class="col-sm-6 col-xl-3">
-                <div class="ct-kpi-card h-100">
+                <div class="ct-kpi-card py-3 h-100">
                     <div class="ct-kpi-label">{{ __('canetrack.forecasts.kpi_total', ['count' => $activeRun->horizon, 'unit' => $periodUnitSingular]) }}</div>
                     <div class="ct-kpi-value mt-1">{{ $fmtValue($activeRun->projectedTotal()) }}</div>
-                    <div class="small text-muted mt-1">{{ __('canetrack.forecasts.kpi_total_sub', ['units' => strtolower($periodUnit)]) }}</div>
+                    <div class="text-muted mt-1" style="font-size: 0.78rem;">{{ __('canetrack.forecasts.kpi_total_sub', ['units' => strtolower($periodUnit)]) }}</div>
                 </div>
             </div>
 
             <div class="col-sm-6 col-xl-3">
-                <div class="ct-kpi-card h-100">
+                <div class="ct-kpi-card py-3 h-100">
                     <div class="ct-kpi-label">{{ __('canetrack.forecasts.kpi_peak') }}</div>
                     <div class="ct-kpi-value mt-1">{{ $peak ? $fmtPeriod($peak['period']) : '—' }}</div>
-                    <div class="small text-muted mt-1">
+                    <div class="text-muted mt-1" style="font-size: 0.78rem;">
                         {{ __('canetrack.forecasts.kpi_peak_sub') }} <strong>{{ $peak ? $fmtValue((float) $peak['forecast']) : '—' }}</strong>
                     </div>
                 </div>
             </div>
 
             <div class="col-sm-6 col-xl-3">
-                <div class="ct-kpi-card h-100">
-                    <div class="ct-kpi-label">{{ __('canetrack.forecasts.kpi_model') }}</div>
-                    <div class="fw-bold fs-6 mt-1 text-primary-ct">{{ $activeRun->model_used }}</div>
-                    <div class="small text-muted mt-1">
-                        {{ __('canetrack.forecasts.trained_on', ['count' => $activeRun->historical_count, 'units' => strtolower($periodUnit)]) }}
-                        &middot; <em>s</em> = {{ $isQuarterly ? '4' : '12' }}
+                @php
+                    $basisInterp = $activeRun->is_fallback
+                        ? 'Uses a baseline estimate until at least '.($isQuarterly ? '8 quarters' : '24 months').' of history are logged for full seasonal modeling.'
+                        : 'Auto-selected the best yearly seasonal pattern (s = '.($isQuarterly ? '4 quarters/yr' : '12 months/yr').') from '.$activeRun->historical_count.' past '.strtolower($periodUnit).'.';
+                    $basisTooltipHtml = '<strong>'.e($activeRun->model_used).'</strong><br>'
+                        .e($basisInterp);
+                @endphp
+                <div
+                    class="ct-kpi-card py-3 h-100"
+                    data-bs-toggle="tooltip"
+                    data-bs-placement="top"
+                    data-bs-html="true"
+                    data-bs-custom-class="ct-tooltip-wide"
+                    data-bs-title="{{ $basisTooltipHtml }}"
+                >
+                    <div class="ct-kpi-label d-flex align-items-center justify-content-between gap-1">
+                        <span>{{ __('canetrack.forecasts.kpi_model') }}</span>
+                        <i class="bi bi-info-circle text-muted no-print" style="font-size: 0.72rem;"></i>
+                    </div>
+                    <div class="ct-kpi-value mt-1">{{ __('canetrack.forecasts.kpi_basis_value', ['count' => $activeRun->historical_count, 'units' => $periodUnit]) }}</div>
+                    <div class="text-muted mt-1" style="font-size: 0.78rem;">
+                        {{ $activeRun->is_fallback ? __('canetrack.forecasts.kpi_basis_fallback') : __('canetrack.forecasts.kpi_basis_seasonal') }}
                     </div>
                 </div>
             </div>
 
             <div class="col-sm-6 col-xl-3">
-                <div class="ct-kpi-card h-100">
+                @php
+                    $maeVal = isset($runMetrics['mae']) ? (float) $runMetrics['mae'] : null;
+                    $maePretty = $maeVal !== null
+                        ? ($isExpense ? '±PHP '.number_format($maeVal, 0) : '±'.number_format($maeVal, 1).' MT')
+                        : null;
+                    $ratingPlainInterp = match (true) {
+                        $mape !== null && $mape < 10 => 'Very close to past actuals (<10% error).',
+                        $mape !== null && $mape < 20 => 'Reliable for seasonal planning (10–20% error).',
+                        $mape !== null && $mape < 50 => 'Moderate seasonal swing; use Low–High range (20–50% error).',
+                        default => 'High past volatility; treat as a rough directional guide.',
+                    };
+                    $accuracyLines = [
+                        '<strong>'.e($rating).'</strong> — '.e($ratingPlainInterp),
+                        '&bull; <strong>'.e($pctMetricLabel).':</strong> '.($mape !== null ? number_format((float) $mape, 2).'%' : 'N/A').' (avg. % miss per period)',
+                    ];
+                    if ($wape !== null) {
+                        $accuracyLines[] = '&bull; <strong>WAPE:</strong> '.number_format((float) $wape, 2).'% (total volume error)';
+                    }
+                    if ($maeVal !== null) {
+                        $accuracyLines[] = '&bull; <strong>MAE:</strong> '.number_format($maeVal, 2).' '.e($unitShort).' (typical miss)';
+                    }
+                    if (isset($runMetrics['rmse'])) {
+                        $accuracyLines[] = '&bull; <strong>RMSE:</strong> '.number_format((float) $runMetrics['rmse'], 2).' '.e($unitShort).' (penalizes larger misses)';
+                    }
+                    if (!empty($runMetrics['test_periods'])) {
+                        $accuracyLines[] = '<span class="opacity-75">'.e(__('canetrack.forecasts.tested_on', ['count' => $runMetrics['test_periods'], 'units' => strtolower($periodUnit)])).' &middot; Lower % is better</span>';
+                    }
+                    $accuracyHoverHtml = implode('<br>', $accuracyLines);
+                @endphp
+                <div
+                    class="ct-kpi-card py-3 h-100"
+                    data-bs-toggle="tooltip"
+                    data-bs-placement="top"
+                    data-bs-html="true"
+                    data-bs-custom-class="ct-tooltip-wide"
+                    data-bs-title="{{ $accuracyHoverHtml }}"
+                >
                     <div class="ct-kpi-label d-flex align-items-center justify-content-between gap-1">
-                        <span>{{ __('canetrack.forecasts.kpi_accuracy') }} ({{ $pctMetricLabel }})</span>
-                        <button type="button" id="openMethodologyLink" class="btn btn-link p-0 text-muted text-decoration-none no-print" style="font-size: 0.72rem;" title="{{ __('canetrack.forecasts.how_calculated') }}">
+                        <span>{{ __('canetrack.forecasts.kpi_accuracy') }}</span>
+                        <button type="button" id="openMethodologyLink" class="btn btn-link p-0 text-muted text-decoration-none no-print" style="font-size: 0.72rem;" aria-label="{{ __('canetrack.forecasts.how_calculated') }}">
                             <i class="bi bi-question-circle"></i>
                         </button>
                     </div>
-                    <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
-                        <span class="ct-kpi-value">{{ $mape !== null ? number_format((float) $mape, 2).'%' : 'N/A' }}</span>
-                        <span class="badge {{ $ratingBadge }}">{{ $rating }}</span>
-                    </div>
-                    <div class="small text-muted mt-1">
-                        <span class="d-block" style="font-size: 0.74rem;">{{ __('canetrack.forecasts.lower_is_better') }}</span>
-                        @if($wape !== null && $pctMetricLabel !== 'WAPE')
-                            <span title="Weighted Absolute Percentage Error — total volume error across test periods">WAPE: <strong>{{ number_format((float) $wape, 2) }}%</strong></span>
-                            &middot;
-                        @endif
-                        <span title="Mean Absolute Error — average prediction miss in original units">MAE: {{ isset($runMetrics['mae']) ? number_format((float) $runMetrics['mae'], 2) : '—' }} {{ $unitShort }}</span>
-                        &middot;
-                        <span title="Root Mean Square Error — penalizes larger misses more heavily">RMSE: {{ isset($runMetrics['rmse']) ? number_format((float) $runMetrics['rmse'], 2) : '—' }} {{ $unitShort }}</span>
-                        @if(!empty($runMetrics['test_periods']))
-                            <br>{{ __('canetrack.forecasts.tested_on', ['count' => $runMetrics['test_periods'], 'units' => strtolower($periodUnit)]) }}
+                    <div class="fw-bold fs-5 mt-1 {{ $ratingTextClass }}">{{ $rating }}</div>
+                    <div class="text-muted mt-1 text-truncate" style="font-size: 0.78rem;">
+                        @if($mape !== null)
+                            {{ __('canetrack.forecasts.kpi_avg_error', ['pct' => number_format((float) $mape, 2).'%']) }}@if($maePretty) ({{ $maePretty }})@endif
+                        @else
+                            N/A
                         @endif
                     </div>
                 </div>
@@ -367,16 +426,16 @@
         <div class="row g-3 mb-4 align-items-start">
             <div class="col-lg-8 d-flex flex-column gap-3">
                 <div class="ct-card">
-                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="card-header py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <div>
                             <i class="bi bi-graph-up text-primary-ct me-2"></i>
                             <span class="fw-semibold">{{ __('canetrack.forecasts.chart_title') }}</span>
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-3">
-                            <div class="d-flex flex-wrap align-items-center gap-3 small text-muted">
-                                <span><span class="d-inline-block rounded-circle me-1" style="width:9px;height:9px;background:#1b4d3e;"></span>{{ __('canetrack.forecasts.legend_actual') }}</span>
-                                <span><span class="d-inline-block rounded-circle me-1" style="width:9px;height:9px;background:#d97706;"></span>{{ __('canetrack.forecasts.legend_forecast') }}</span>
-                                <span><span class="d-inline-block rounded-1 me-1" style="width:12px;height:9px;background:rgba(217,119,6,0.22);border:1px solid rgba(217,119,6,0.4);"></span>{{ __('canetrack.forecasts.legend_range') }}</span>
+                            <div class="d-flex flex-wrap align-items-center gap-2 text-muted" style="font-size: 0.76rem;">
+                                <span><span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#1b4d3e;"></span>Actual</span>
+                                <span><span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#d97706;"></span>Forecast</span>
+                                <span title="95% Confidence Interval"><span class="d-inline-block rounded-1 me-1" style="width:11px;height:8px;background:rgba(217,119,6,0.22);border:1px solid rgba(217,119,6,0.4);"></span>Expected Range</span>
                             </div>
                             @if($showWindowToggle)
                                 <div class="btn-group btn-group-sm no-print" role="group" aria-label="History window">
@@ -486,7 +545,7 @@
                     $aiTimestamp = ($activeRun->ai_generated_at ?? $activeRun->created_at)?->format('M d, Y h:i A');
                 @endphp
                 <div class="ct-card ct-ai-sticky d-flex flex-column">
-                    <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                    <div class="card-header py-2 d-flex justify-content-between align-items-center gap-2">
                         <div class="d-flex align-items-center gap-2">
                             <i class="bi bi-stars text-primary-ct"></i>
                             <span class="fw-semibold">{{ __('canetrack.forecasts.ai_title') }}</span>
@@ -498,7 +557,7 @@
                             <button
                                 type="button"
                                 id="regenerateAiBtn"
-                                class="btn btn-sm btn-outline-secondary py-1 px-2 no-print"
+                                class="btn btn-sm btn-outline-secondary py-0 px-2 no-print"
                                 style="font-size: 0.74rem;"
                                 title="Call AI live to regenerate fresh recommendations in the current language"
                             >
@@ -507,19 +566,19 @@
                         </div>
                     </div>
 
-                    <!-- Transparent AI Metadata Bar -->
-                    <div id="aiMetaBar" class="px-3 py-2 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-1" style="background: #f8faf9; font-size: 0.72rem;">
-                        <span class="text-muted">
+                    <!-- Single-Line AI Metadata Bar -->
+                    <div id="aiMetaBar" class="px-3 py-1 border-bottom d-flex align-items-center justify-content-between gap-2 text-muted" style="background: #f8faf9; font-size: 0.72rem;">
+                        <span class="text-truncate" title="Model: {{ $aiModelDisplay }}">
                             <i class="bi {{ $isGeminiRun ? 'bi-stars text-primary-ct' : 'bi-cpu text-info' }} me-1"></i>
                             <span id="aiMetaLabel">
                                 @if($isGeminiRun)
-                                    Generated live by <strong>Google Gemini</strong> (<code>{{ $aiModelDisplay }}</code>)
+                                    <strong>Google Gemini</strong>
                                 @else
-                                    Generated by <strong>Smart Offline Advisor</strong>
+                                    <strong>Smart Offline Advisor</strong>
                                 @endif
                             </span>
                         </span>
-                        <span id="aiMetaTiming" class="text-muted">
+                        <span id="aiMetaTiming" class="text-nowrap">
                             @if($aiLatencyText)
                                 {{ $aiLatencyText }} &middot;
                             @endif
@@ -675,7 +734,7 @@
                         <tr>
                             <th>{{ __('canetrack.forecasts.col_generated') }}</th>
                             <th>{{ __('canetrack.forecasts.col_target_scope') }}</th>
-                            <th>{{ __('canetrack.forecasts.col_model') }}</th>
+                            <th class="text-end">{{ __('canetrack.forecasts.col_projected_total') }}</th>
                             <th class="text-end">{{ __('canetrack.forecasts.col_error') }}</th>
                             <th>{{ __('canetrack.forecasts.col_ai_engine') }}</th>
                             <th class="text-end">{{ __('canetrack.forecasts.col_actions') }}</th>
@@ -683,6 +742,12 @@
                     </thead>
                     <tbody>
                         @foreach($recentRuns as $run)
+                            @php
+                                $runIsExpense = $run->target_metric === \App\Models\ForecastRun::METRIC_EXPENSES_PHP;
+                                $runTotalLabel = $runIsExpense
+                                    ? 'PHP '.number_format($run->projectedTotal(), 2)
+                                    : number_format($run->projectedTotal(), 2).' MT';
+                            @endphp
                             <tr class="{{ $activeRun && $activeRun->id === $run->id ? 'table-active' : '' }}">
                                 <td class="small text-nowrap">{{ $run->created_at->format('M d, Y h:i A') }}</td>
                                 <td class="small">
@@ -694,7 +759,7 @@
                                     </div>
                                     <div class="text-muted">{{ $run->source_label }} &middot; {{ ucfirst($run->frequency) }} ({{ $run->horizon }} {{ $run->frequency === \App\Models\ForecastRun::FREQ_QUARTERLY ? 'quarters' : 'months' }})</div>
                                 </td>
-                                <td class="small">{{ $run->model_used }}</td>
+                                <td class="small text-end fw-semibold text-primary-ct text-nowrap">{{ $runTotalLabel }}</td>
                                 <td class="small text-end">
                                     {{ isset($run->metrics['mape']) && $run->metrics['mape'] !== null ? number_format((float) $run->metrics['mape'], 2).'%' : 'N/A' }}
                                 </td>
@@ -739,6 +804,48 @@
         </div>
         <div class="collapse" id="methodologyGuide">
             <div class="card-body small text-muted">
+                @if($activeRun)
+                    @php
+                        $guideMetrics = $activeRun->metrics ?? [];
+                        $guideUnit = $activeRun->unitShort();
+                        $guideQuarterly = $activeRun->frequency === \App\Models\ForecastRun::FREQ_QUARTERLY;
+                        $guidePeriodWord = $guideQuarterly ? 'quarters' : 'months';
+                    @endphp
+                    <div class="p-3 mb-3 rounded-3 border bg-light">
+                        <div class="fw-semibold text-dark mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <span><i class="bi bi-cpu text-primary-ct me-1"></i>Active Forecast Technical Details (Run #{{ $activeRun->id }})</span>
+                            <span class="badge bg-white text-dark border fw-normal">Model: <strong>{{ $activeRun->model_used }}</strong></span>
+                        </div>
+                        <div class="row g-2" style="font-size: 0.78rem;">
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted d-block">Fitted Order &amp; Cycle</span>
+                                <strong class="text-dark">{{ $activeRun->model_used }}</strong> (<em>s</em> = {{ $guideQuarterly ? '4' : '12' }})
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted d-block">Training &amp; Holdout</span>
+                                <strong class="text-dark">{{ $activeRun->historical_count }} {{ $guidePeriodWord }}</strong>
+                                @if(!empty($guideMetrics['test_periods']))
+                                    (tested on last {{ $guideMetrics['test_periods'] }})
+                                @endif
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted d-block">Percentage Error ({{ __('canetrack.forecasts.lower_is_better') }})</span>
+                                MAPE: <strong class="text-dark">{{ isset($guideMetrics['mape']) && $guideMetrics['mape'] !== null ? number_format((float) $guideMetrics['mape'], 2).'%' : 'N/A' }}</strong>
+                                @if(isset($guideMetrics['wape']) && $guideMetrics['wape'] !== null)
+                                    &middot; WAPE: <strong class="text-dark">{{ number_format((float) $guideMetrics['wape'], 2) }}%</strong>
+                                @endif
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <span class="text-muted d-block">Unit Error (MAE / RMSE / AIC)</span>
+                                <strong class="text-dark">{{ isset($guideMetrics['mae']) ? number_format((float) $guideMetrics['mae'], 2) : '—' }}</strong>
+                                / <strong class="text-dark">{{ isset($guideMetrics['rmse']) ? number_format((float) $guideMetrics['rmse'], 2) : '—' }}</strong> {{ $guideUnit }}
+                                @if(isset($guideMetrics['aic']) && $guideMetrics['aic'] !== null)
+                                    &middot; AIC: {{ number_format((float) $guideMetrics['aic'], 1) }}
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                @endif
                 <div class="row g-3">
                     <div class="col-md-4">
                         <div class="fw-semibold text-dark mb-1">What is SARIMA(p,d,q)(P,D,Q,s)?</div>
@@ -858,9 +965,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             metricLockBadge?.classList.remove('d-none');
             freqLockBadge?.classList.remove('d-none');
-            if (scopeHelpNote) {
-                scopeHelpNote.innerHTML = '<i class="bi bi-patch-check-fill text-success me-1"></i><strong>Official Real Data:</strong> Philippine Statistics Authority (PSA OpenSTAT) — Region VI Western Visayas Sugarcane for Centrifugal Sugar (2015–2023, 36 quarters, Metric Tons).';
-            }
+            scopeHelpNote?.classList.remove('d-none');
         } else {
             if (metricSelect) {
                 metricSelect.disabled = false;
@@ -876,9 +981,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             metricLockBadge?.classList.add('d-none');
             freqLockBadge?.classList.add('d-none');
-            if (scopeHelpNote) {
-                scopeHelpNote.innerHTML = '<i class="bi bi-database-check text-primary-ct me-1"></i><strong>Data Source:</strong> CaneTrack Database &middot; Seasonal SARIMA uses &ge; 24 monthly periods (<em>s</em> = 12) or &ge; 8 quarterly periods (<em>s</em> = 4).';
-            }
+            scopeHelpNote?.classList.add('d-none');
         }
         syncHorizonLabels();
     };
@@ -895,6 +998,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     @if($activeRun)
+    if (window.bootstrap?.Tooltip) {
+        document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => {
+            new window.bootstrap.Tooltip(el);
+        });
+    }
+
     const openMethodologyLink = document.getElementById('openMethodologyLink');
     const methodologyGuideEl = document.getElementById('methodologyGuide');
     const methodologyCardEl = document.getElementById('methodologyCard');
@@ -1081,7 +1190,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     if (!hasForecast) {
                                         return '';
                                     }
-                                    return 'Actual result is expected to fall between Low and High (95% CI).';
+                                    return 'Actual result is expected to fall between Low and High (95% confidence).';
                                 },
                             },
                         },
@@ -1209,8 +1318,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (metaLabelEl) {
                 metaLabelEl.innerHTML = isGemini
-                    ? `Generated live by <strong>Google Gemini</strong> (<code>${escapeHtml(data.model)}</code>)`
-                    : 'Generated by <strong>Smart Offline Advisor</strong>';
+                    ? '<strong>Google Gemini</strong>'
+                    : '<strong>Smart Offline Advisor</strong>';
+                if (metaLabelEl.parentElement && data.model) {
+                    metaLabelEl.parentElement.setAttribute('title', `Model: ${data.model}`);
+                }
             }
             if (metaTimingEl) {
                 const sec = data.latency_ms ? `${(Number(data.latency_ms) / 1000).toFixed(2)}s · ` : '';

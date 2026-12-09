@@ -371,4 +371,51 @@ class ForecastingAndAiTest extends TestCase
             'auditable_id' => $run->id,
         ]);
     }
+
+    public function test_gemini_automatically_falls_back_to_backup_model_on_503_overload(): void
+    {
+        $this->seed(PsaBenchmarkSeeder::class);
+
+        $admin = User::factory()->create([
+            'role' => User::ROLE_ADMIN,
+            'is_active' => true,
+        ]);
+
+        config()->set('services.gemini.api_key', 'test-resilience-key');
+        config()->set('services.gemini.model', 'gemini-3.5-flash-lite');
+        config()->set('services.gemini.fallback_models', ['gemini-2.5-flash-lite', 'gemini-2.5-flash']);
+
+        Http::fake([
+            'generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent' => Http::response(
+                ['error' => ['code' => 503, 'message' => 'Model overloaded']],
+                503
+            ),
+            'generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode([
+                            'summary' => 'Recovered seamlessly using backup Gemini model for Western Visayas.',
+                            'recommendations' => [[
+                                'title' => 'Book Hauling Early',
+                                'detail' => 'Reserve cane trucks ahead of the projected Q4 peak.',
+                                'priority' => 'high',
+                            ]],
+                        ]),
+                    ]]],
+                ]],
+            ], 200),
+        ]);
+
+        $this->actingAs($admin)->post(route('forecasts.store'), [
+            'scope' => PsaSugarcaneBenchmark::DATASET_REGION_VI,
+            'target_metric' => ForecastRun::METRIC_HARVEST_MT,
+            'frequency' => ForecastRun::FREQ_QUARTERLY,
+            'horizon' => 4,
+        ])->assertRedirect();
+
+        $run = ForecastRun::query()->latest('id')->firstOrFail();
+        $this->assertSame('gemini', $run->ai_provider);
+        $this->assertSame('gemini-2.5-flash-lite', $run->ai_model);
+        $this->assertStringContainsString('Recovered seamlessly', (string) $run->ai_summary);
+    }
 }

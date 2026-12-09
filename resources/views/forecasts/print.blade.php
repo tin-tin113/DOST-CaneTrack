@@ -157,7 +157,7 @@
         </div>
         <div class="col-6 col-md-3">
             <div class="report-kpi h-100">
-                <div class="report-kpi-label">{{ __('canetrack.forecasts.kpi_model') }}</div>
+                <div class="report-kpi-label">{{ __('canetrack.forecasts.col_model') }}</div>
                 <div class="fw-bold mt-1" style="color: #1b4d3e;">{{ $run->model_used }}</div>
                 <div class="small text-muted mt-1">
                     {{ __('canetrack.forecasts.trained_on', ['count' => $run->historical_count, 'units' => strtolower($periodUnit)]) }}
