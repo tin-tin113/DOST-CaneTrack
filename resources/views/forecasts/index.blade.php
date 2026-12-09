@@ -111,11 +111,6 @@
                 <button class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 0.74rem;" type="button" data-bs-toggle="collapse" data-bs-target="#pipelineOverview" aria-expanded="false" aria-controls="pipelineOverview">
                     <i class="bi bi-diagram-3 me-1"></i>{{ __('canetrack.forecasts.how_it_works') }}
                 </button>
-                @if($geminiConfigured)
-                    <span class="badge bg-primary-soft" style="font-size: 0.72rem;"><i class="bi bi-stars me-1"></i>Gemini AI</span>
-                @else
-                    <span class="badge badge-soft-info" style="font-size: 0.72rem;" title="Add GEMINI_API_KEY in .env to enable Gemini AI; automatic offline advisor is active."><i class="bi bi-cpu me-1"></i>Offline Advisor</span>
-                @endif
             </div>
         </div>
 
@@ -177,7 +172,7 @@
                         @if($hasPsaBenchmark)
                             <optgroup label="{{ __('canetrack.forecasts.group_psa') }}">
                                 <option value="{{ \App\Models\PsaSugarcaneBenchmark::DATASET_REGION_VI }}" @selected($defaultScope === \App\Models\PsaSugarcaneBenchmark::DATASET_REGION_VI)>
-                                    PSA-REG06 — PSA OpenSTAT: Western Visayas (2015–2023)
+                                    PSA OpenSTAT — Western Visayas (2015–2023)
                                 </option>
                             </optgroup>
                         @endif
@@ -475,8 +470,8 @@
                                     <th>{{ __('canetrack.forecasts.col_period') }}</th>
                                     <th class="text-end">{{ __('canetrack.forecasts.col_predicted') }}</th>
                                     <th class="text-end">{{ __('canetrack.forecasts.col_trend') }}</th>
-                                    <th class="text-end">{{ __('canetrack.forecasts.col_low') }} <span class="fw-normal text-muted" title="95% Confidence Interval — lower expected bound">(95% CI)</span></th>
-                                    <th class="text-end">{{ __('canetrack.forecasts.col_high') }} <span class="fw-normal text-muted" title="95% Confidence Interval — upper expected bound">(95% CI)</span></th>
+                                    <th class="text-end" title="95% Confidence Interval — lower expected bound">{{ __('canetrack.forecasts.col_low') }}</th>
+                                    <th class="text-end" title="95% Confidence Interval — upper expected bound">{{ __('canetrack.forecasts.col_high') }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -493,7 +488,6 @@
                                     <tr class="{{ $isPeakRow ? 'ct-peak-row' : '' }}">
                                         <td class="fw-medium">
                                             {{ $fmtPeriod($point['period']) }}
-                                            <span class="small text-muted ms-1">({{ $point['period'] }})</span>
                                             @if($isPeakRow)
                                                 <span class="badge badge-soft-warning ms-1" style="font-size: 0.66rem;">
                                                     <i class="bi bi-star-fill me-1"></i>{{ __('canetrack.forecasts.peak_badge') }}
@@ -569,12 +563,12 @@
                     <!-- Single-Line AI Metadata Bar -->
                     <div id="aiMetaBar" class="px-3 py-1 border-bottom d-flex align-items-center justify-content-between gap-2 text-muted" style="background: #f8faf9; font-size: 0.72rem;">
                         <span class="text-truncate" title="Model: {{ $aiModelDisplay }}">
-                            <i class="bi {{ $isGeminiRun ? 'bi-stars text-primary-ct' : 'bi-cpu text-info' }} me-1"></i>
+                            <i class="bi {{ $isGeminiRun ? 'bi-lightning-charge text-primary-ct' : 'bi-cpu text-info' }} me-1"></i>
                             <span id="aiMetaLabel">
                                 @if($isGeminiRun)
-                                    <strong>Google Gemini</strong>
+                                    Live AI response
                                 @else
-                                    <strong>Smart Offline Advisor</strong>
+                                    Offline rule-based advisor
                                 @endif
                             </span>
                         </span>
@@ -812,9 +806,8 @@
                         $guidePeriodWord = $guideQuarterly ? 'quarters' : 'months';
                     @endphp
                     <div class="p-3 mb-3 rounded-3 border bg-light">
-                        <div class="fw-semibold text-dark mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                            <span><i class="bi bi-cpu text-primary-ct me-1"></i>Active Forecast Technical Details (Run #{{ $activeRun->id }})</span>
-                            <span class="badge bg-white text-dark border fw-normal">Model: <strong>{{ $activeRun->model_used }}</strong></span>
+                        <div class="fw-semibold text-dark mb-2">
+                            <i class="bi bi-cpu text-primary-ct me-1"></i>Active Forecast Technical Details (Run #{{ $activeRun->id }})
                         </div>
                         <div class="row g-2" style="font-size: 0.78rem;">
                             <div class="col-6 col-md-3">
@@ -1317,9 +1310,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 providerBadgeEl.textContent = isGemini ? 'Gemini AI' : 'Offline Advisor';
             }
             if (metaLabelEl) {
-                metaLabelEl.innerHTML = isGemini
-                    ? '<strong>Google Gemini</strong>'
-                    : '<strong>Smart Offline Advisor</strong>';
+                metaLabelEl.textContent = isGemini
+                    ? 'Live AI response'
+                    : 'Offline rule-based advisor';
                 if (metaLabelEl.parentElement && data.model) {
                     metaLabelEl.parentElement.setAttribute('title', `Model: ${data.model}`);
                 }

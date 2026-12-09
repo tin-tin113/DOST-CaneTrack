@@ -49,8 +49,8 @@ class ForecastRun extends Model
      * @var array<string, string>
      */
     public const FREQUENCIES = [
-        self::FREQ_MONTHLY => 'Monthly (Seasonal s = 12)',
-        self::FREQ_QUARTERLY => 'Quarterly (Seasonal s = 4)',
+        self::FREQ_MONTHLY => 'Monthly',
+        self::FREQ_QUARTERLY => 'Quarterly',
     ];
 
     /**
