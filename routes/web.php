@@ -10,6 +10,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FarmController;
 use App\Http\Controllers\FarmerController;
 use App\Http\Controllers\FarmPlotController;
+use App\Http\Controllers\ForecastController;
 use App\Http\Controllers\HarvestRecordController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ProductionExpenseController;
@@ -68,6 +69,20 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('/reports/print', [ReportController::class, 'print'])->name('reports.print');
     Route::get('/reports/export/csv', [ReportController::class, 'exportCsv'])->name('reports.csv');
+
+    // Module 11: SARIMA Forecasting & AI Insights
+    Route::get('/forecasts', [ForecastController::class, 'index'])->name('forecasts.index');
+    Route::post('/forecasts', [ForecastController::class, 'store'])->name('forecasts.store');
+    Route::get('/forecasts/{forecastRun}', [ForecastController::class, 'show'])->name('forecasts.show');
+    Route::get('/forecasts/{forecastRun}/print', [ForecastController::class, 'print'])->name('forecasts.print');
+    Route::get('/forecasts/{forecastRun}/export/csv', [ForecastController::class, 'exportCsv'])->name('forecasts.csv');
+    Route::post('/forecasts/{forecastRun}/regenerate-ai', [ForecastController::class, 'regenerateAi'])
+        ->middleware('throttle:20,1')
+        ->name('forecasts.regenerate-ai');
+    Route::post('/forecasts/{forecastRun}/ask-ai', [ForecastController::class, 'askAi'])
+        ->middleware('throttle:25,1')
+        ->name('forecasts.ask-ai');
+    Route::delete('/forecasts/{forecastRun}', [ForecastController::class, 'destroy'])->name('forecasts.destroy');
 
     // Module 1: User Profile Management
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

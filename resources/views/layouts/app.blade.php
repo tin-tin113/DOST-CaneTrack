@@ -68,6 +68,10 @@
             </a>
 
             <div class="ct-nav-section">{{ __('canetrack.nav.insights_admin') }}</div>
+            <a href="{{ route('forecasts.index') }}" class="ct-nav-link {{ request()->routeIs('forecasts.*') ? 'active' : '' }}">
+                <i class="bi bi-graph-up-arrow"></i>
+                <span>{{ __('canetrack.nav.forecasts') }}</span>
+            </a>
             <a href="{{ route('reports.index') }}" class="ct-nav-link {{ request()->routeIs('reports.*') ? 'active' : '' }}">
                 <i class="bi bi-file-earmark-bar-graph"></i>
                 <span>{{ __('canetrack.nav.reports') }}</span>

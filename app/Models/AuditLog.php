@@ -54,6 +54,7 @@ class AuditLog extends Model
         AgriculturalInput::class => 'Agricultural Input',
         ProductionExpense::class => 'Production Expense',
         HarvestRecord::class => 'Harvest Record',
+        ForecastRun::class => 'Forecast Run',
     ];
 
     protected static bool $paused = false;
