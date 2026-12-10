@@ -129,6 +129,12 @@ class AgriculturalInputController extends Controller
     {
         $this->authorize('delete', $agriculturalInput);
 
+        if ($agriculturalInput->croppingCycle?->status === CroppingCycle::STATUS_CLOSED) {
+            return redirect()
+                ->route('agricultural-inputs.index')
+                ->with('error', 'Cannot delete an agricultural input belonging to a Closed cropping cycle.');
+        }
+
         if ($agriculturalInput->hasDependentRecords()) {
             return redirect()
                 ->route('agricultural-inputs.index')

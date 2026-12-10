@@ -28,6 +28,8 @@ class StoreCultivationActivityRequest extends FormRequest
     {
         $user = $this->user();
         $plotId = (int) $this->input('farm_plot_id');
+        /** @var CultivationActivity|null $existingActivity */
+        $existingActivity = $this->route('cultivation_activity');
 
         return [
             'farm_plot_id' => [
@@ -44,7 +46,13 @@ class StoreCultivationActivityRequest extends FormRequest
                 'required',
                 'integer',
                 'exists:cropping_cycles,id',
-                function (string $attribute, mixed $value, Closure $fail) use ($plotId): void {
+                function (string $attribute, mixed $value, Closure $fail) use ($plotId, $existingActivity): void {
+                    if ($existingActivity instanceof CultivationActivity && $existingActivity->croppingCycle?->status === CroppingCycle::STATUS_CLOSED) {
+                        $fail('Cannot edit or move a cultivation activity belonging to a Closed cropping cycle.');
+
+                        return;
+                    }
+
                     $cycle = CroppingCycle::query()
                         ->where('id', (int) $value)
                         ->where('farm_plot_id', $plotId)
@@ -68,7 +76,7 @@ class StoreCultivationActivityRequest extends FormRequest
                 'string',
                 'max:150',
             ],
-            'activity_date' => ['required', 'date'],
+            'activity_date' => ['required', 'date', 'before_or_equal:today'],
             'description' => ['required', 'string', 'max:2000'],
             'responsible_person' => ['required', 'string', 'max:150'],
             'remarks' => ['nullable', 'string', 'max:2000'],

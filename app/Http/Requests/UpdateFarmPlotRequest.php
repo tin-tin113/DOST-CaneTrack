@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\CroppingCycle;
 use App\Models\Farm;
 use App\Models\FarmPlot;
 use Closure;
@@ -25,7 +26,16 @@ class UpdateFarmPlotRequest extends FormRequest
         $farmId = (int) $this->input('farm_id');
 
         return [
-            'farm_id' => ['required', 'integer', 'exists:farms,id'],
+            'farm_id' => [
+                'required',
+                'integer',
+                'exists:farms,id',
+                function (string $attribute, mixed $value, Closure $fail) use ($plot): void {
+                    if ($plot !== null && (int) $value !== (int) $plot->farm_id && $plot->hasDependentRecords()) {
+                        $fail('Cannot reassign this farm plot to another farm because it already has linked cropping cycles or production records.');
+                    }
+                },
+            ],
             'plot_code' => ['required', 'string', 'max:30', Rule::unique('farm_plots', 'plot_code')->ignore($plot?->id)],
             'name' => ['required', 'string', 'max:150'],
             'area_hectares' => [
@@ -51,7 +61,19 @@ class UpdateFarmPlotRequest extends FormRequest
                 },
             ],
             'sugarcane_variety' => ['nullable', 'string', 'max:100'],
-            'status' => ['required', Rule::in(array_keys(FarmPlot::STATUSES))],
+            'status' => [
+                'required',
+                Rule::in(array_keys(FarmPlot::STATUSES)),
+                function (string $attribute, mixed $value, Closure $fail) use ($plot): void {
+                    if (
+                        $plot !== null
+                        && $value !== FarmPlot::STATUS_ACTIVE
+                        && $plot->croppingCycles()->where('status', CroppingCycle::STATUS_ACTIVE)->exists()
+                    ) {
+                        $fail('Cannot set this farm plot to Fallow or Inactive while it still has an Active cropping cycle. Mark the cycle as Harvested or Closed first.');
+                    }
+                },
+            ],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }

@@ -133,6 +133,12 @@ class ProductionExpenseController extends Controller
     {
         $this->authorize('delete', $productionExpense);
 
+        if ($productionExpense->croppingCycle?->status === CroppingCycle::STATUS_CLOSED) {
+            return redirect()
+                ->route('production-expenses.index')
+                ->with('error', 'Cannot delete a production expense belonging to a Closed cropping cycle.');
+        }
+
         $productionExpense->delete();
 
         return redirect()

@@ -26,6 +26,7 @@ class SarimaForecastService
         ?int $farmId = null,
     ): array {
         $buckets = [];
+        $todayEnd = Carbon::now()->endOfDay();
 
         if ($metric === ForecastRun::METRIC_HARVEST_MT) {
             $query = HarvestRecord::query()
@@ -37,7 +38,7 @@ class SarimaForecastService
             }
 
             foreach ($query->orderBy('harvest_date')->get() as $record) {
-                if (! $record->harvest_date) {
+                if (! $record->harvest_date || $record->harvest_date->gt($todayEnd)) {
                     continue;
                 }
                 $period = $this->formatDateToPeriod($record->harvest_date, $frequency);
@@ -61,7 +62,7 @@ class SarimaForecastService
             }
 
             foreach ($directQuery->orderBy('expense_date')->get() as $expense) {
-                if (! $expense->expense_date) {
+                if (! $expense->expense_date || $expense->expense_date->gt($todayEnd)) {
                     continue;
                 }
                 $period = $this->formatDateToPeriod($expense->expense_date, $frequency);
@@ -69,7 +70,7 @@ class SarimaForecastService
             }
 
             foreach ($inputQuery->orderBy('date_used')->get() as $input) {
-                if (! $input->date_used) {
+                if (! $input->date_used || $input->date_used->gt($todayEnd)) {
                     continue;
                 }
                 $period = $this->formatDateToPeriod($input->date_used, $frequency);
@@ -81,9 +82,25 @@ class SarimaForecastService
 
         // Exclude the still-in-progress current month/quarter when enough completed periods exist,
         // so partial-period entries don't create an artificial end-of-series drop during backtesting.
-        $currentPeriod = $this->formatDateToPeriod(Carbon::now(), $frequency);
+        $now = Carbon::now();
+        $currentPeriod = $this->formatDateToPeriod($now, $frequency);
         if (isset($buckets[$currentPeriod]) && count($buckets) > 3) {
             unset($buckets[$currentPeriod]);
+        }
+
+        // Anchor the series to the most recently completed period when enough real history exists,
+        // so trailing off-season zero months are accounted for and forecasts project future periods.
+        if (count($buckets) >= 3) {
+            $lastCompletedDate = $frequency === ForecastRun::FREQ_QUARTERLY
+                ? $now->copy()->firstOfQuarter()->subQuarter()
+                : $now->copy()->startOfMonth()->subMonth();
+            $lastCompletedPeriod = $this->formatDateToPeriod($lastCompletedDate, $frequency);
+            $lastRecordedPeriod = (string) array_key_last($buckets);
+
+            if (strcmp($lastRecordedPeriod, $lastCompletedPeriod) < 0) {
+                $buckets[$lastCompletedPeriod] = 0.0;
+                ksort($buckets);
+            }
         }
 
         $series = [];

@@ -365,4 +365,208 @@ class DataIntegrityAndWorkflowTest extends TestCase
         $this->assertContains('Materyales: Abono (Fertilizer)', $labels);
         app()->setLocale('en');
     }
+
+    public function test_closed_cycle_blocks_deleting_and_moving_existing_production_records(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $plot = FarmPlot::factory()->create(['status' => FarmPlot::STATUS_ACTIVE]);
+        $closedCycle = CroppingCycle::factory()->create([
+            'farm_plot_id' => $plot->id,
+            'planting_date' => '2025-01-10',
+            'expected_harvest_date' => '2025-12-10',
+            'status' => CroppingCycle::STATUS_ACTIVE,
+        ]);
+        $activeCycle = CroppingCycle::factory()->create([
+            'farm_plot_id' => $plot->id,
+            'planting_date' => '2026-01-10',
+            'expected_harvest_date' => '2026-12-10',
+            'status' => CroppingCycle::STATUS_ACTIVE,
+        ]);
+
+        $activity = CultivationActivity::query()->create([
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $closedCycle->id,
+            'recorded_by' => $admin->id,
+            'activity_type' => CultivationActivity::TYPE_WEEDING,
+            'activity_date' => '2025-03-10',
+            'description' => 'Historical weeding',
+            'responsible_person' => 'Ramon Reyes',
+        ]);
+        $input = AgriculturalInput::query()->create([
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $closedCycle->id,
+            'recorded_by' => $admin->id,
+            'input_name' => 'Urea 46-0-0',
+            'input_category' => AgriculturalInput::CATEGORY_FERTILIZER,
+            'quantity' => '8.000',
+            'unit' => 'bags',
+            'unit_cost' => '1500.00',
+            'date_used' => '2025-03-12',
+        ]);
+        $expense = ProductionExpense::query()->create([
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $closedCycle->id,
+            'recorded_by' => $admin->id,
+            'category' => ProductionExpense::CATEGORY_LABOR,
+            'description' => 'Historical labor',
+            'amount' => '5000.00',
+            'expense_date' => '2025-03-15',
+        ]);
+        $harvest = HarvestRecord::query()->create([
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $closedCycle->id,
+            'recorded_by' => $admin->id,
+            'harvest_date' => '2025-11-15',
+            'quantity' => '50.000',
+            'unit' => HarvestRecord::UNIT_TONS,
+        ]);
+
+        $closedCycle->update(['status' => CroppingCycle::STATUS_CLOSED]);
+
+        // Deleting records on a Closed cycle must be blocked across all 4 modules
+        $this->actingAs($admin)->delete(route('cultivation-activities.destroy', $activity))->assertSessionHas('error');
+        $this->actingAs($admin)->delete(route('agricultural-inputs.destroy', $input))->assertSessionHas('error');
+        $this->actingAs($admin)->delete(route('production-expenses.destroy', $expense))->assertSessionHas('error');
+        $this->actingAs($admin)->delete(route('harvest-records.destroy', $harvest))->assertSessionHas('error');
+
+        $this->assertDatabaseHas('cultivation_activities', ['id' => $activity->id]);
+        $this->assertDatabaseHas('agricultural_inputs', ['id' => $input->id]);
+        $this->assertDatabaseHas('production_expenses', ['id' => $expense->id]);
+        $this->assertDatabaseHas('harvest_records', ['id' => $harvest->id]);
+
+        // Moving records out of a Closed cycle to an Active cycle must also be rejected
+        $this->actingAs($admin)->put(route('cultivation-activities.update', $activity), [
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $activeCycle->id,
+            'activity_type' => CultivationActivity::TYPE_WEEDING,
+            'activity_date' => '2025-03-10',
+            'description' => 'Attempt move out',
+            'responsible_person' => 'Ramon Reyes',
+        ])->assertSessionHasErrors('cropping_cycle_id');
+
+        $this->actingAs($admin)->put(route('agricultural-inputs.update', $input), [
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $activeCycle->id,
+            'input_name' => 'Urea 46-0-0',
+            'input_category' => AgriculturalInput::CATEGORY_FERTILIZER,
+            'quantity' => '8',
+            'unit' => 'bags',
+            'unit_cost' => '1500',
+            'date_used' => '2025-03-12',
+        ])->assertSessionHasErrors('cropping_cycle_id');
+
+        $this->actingAs($admin)->put(route('production-expenses.update', $expense), [
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $activeCycle->id,
+            'category' => ProductionExpense::CATEGORY_LABOR,
+            'description' => 'Attempt move out',
+            'amount' => '5000',
+            'expense_date' => '2025-03-15',
+        ])->assertSessionHasErrors('cropping_cycle_id');
+
+        $this->actingAs($admin)->put(route('harvest-records.update', $harvest), [
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $activeCycle->id,
+            'harvest_date' => '2026-11-15',
+            'quantity' => '50',
+            'unit' => HarvestRecord::UNIT_TONS,
+        ])->assertSessionHasErrors('cropping_cycle_id');
+    }
+
+    public function test_future_dates_are_rejected_across_production_monitoring_modules(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $plot = FarmPlot::factory()->create(['status' => FarmPlot::STATUS_ACTIVE]);
+        $cycle = CroppingCycle::factory()->create([
+            'farm_plot_id' => $plot->id,
+            'planting_date' => now()->subMonths(6)->toDateString(),
+            'expected_harvest_date' => now()->addMonths(4)->toDateString(),
+            'status' => CroppingCycle::STATUS_ACTIVE,
+        ]);
+
+        $futureDate = now()->addDays(10)->toDateString();
+
+        $this->actingAs($admin)->post(route('cultivation-activities.store'), [
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $cycle->id,
+            'activity_type' => CultivationActivity::TYPE_WEEDING,
+            'activity_date' => $futureDate,
+            'description' => 'Future activity',
+            'responsible_person' => 'Ramon Reyes',
+        ])->assertSessionHasErrors('activity_date');
+
+        $this->actingAs($admin)->post(route('agricultural-inputs.store'), [
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $cycle->id,
+            'input_name' => 'Future Urea',
+            'input_category' => AgriculturalInput::CATEGORY_FERTILIZER,
+            'quantity' => '5',
+            'unit' => 'bags',
+            'unit_cost' => '1500',
+            'date_used' => $futureDate,
+        ])->assertSessionHasErrors('date_used');
+
+        $this->actingAs($admin)->post(route('production-expenses.store'), [
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $cycle->id,
+            'category' => ProductionExpense::CATEGORY_LABOR,
+            'description' => 'Future expense',
+            'amount' => '2500',
+            'expense_date' => $futureDate,
+        ])->assertSessionHasErrors('expense_date');
+
+        $this->actingAs($admin)->post(route('harvest-records.store'), [
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $cycle->id,
+            'harvest_date' => $futureDate,
+            'quantity' => '25',
+            'unit' => HarvestRecord::UNIT_TONS,
+        ])->assertSessionHasErrors('harvest_date');
+    }
+
+    public function test_farm_and_plot_status_and_reassignment_consistency_guards(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $farmA = Farm::factory()->create(['status' => Farm::STATUS_ACTIVE, 'total_area_hectares' => '10.00']);
+        $farmB = Farm::factory()->create(['status' => Farm::STATUS_ACTIVE, 'total_area_hectares' => '10.00']);
+        $inactiveFarm = Farm::factory()->create(['status' => Farm::STATUS_INACTIVE, 'total_area_hectares' => '5.00']);
+
+        $plotA = FarmPlot::factory()->create(['farm_id' => $farmA->id, 'area_hectares' => '3.00', 'status' => FarmPlot::STATUS_ACTIVE]);
+        $plotOnInactiveFarm = FarmPlot::factory()->create(['farm_id' => $inactiveFarm->id, 'area_hectares' => '2.00', 'status' => FarmPlot::STATUS_ACTIVE]);
+
+        CroppingCycle::factory()->create([
+            'farm_plot_id' => $plotA->id,
+            'status' => CroppingCycle::STATUS_ACTIVE,
+        ]);
+
+        // Cannot create an active cycle on a plot belonging to an Inactive farm
+        $this->actingAs($admin)->post(route('cropping-cycles.store'), [
+            'farm_plot_id' => $plotOnInactiveFarm->id,
+            'cycle_code' => 'CYC-INACT-FARM',
+            'cycle_name' => 'Inactive Farm Active Cycle',
+            'crop_type' => 'Plant Cane',
+            'planting_date' => '2026-02-01',
+            'expected_harvest_date' => '2026-12-01',
+            'status' => CroppingCycle::STATUS_ACTIVE,
+        ])->assertSessionHasErrors('status');
+
+        // Cannot deactivate plot or reassign plot to another farm while it has active/dependent cycles
+        $this->actingAs($admin)->put(route('farm-plots.update', $plotA), [
+            'farm_id' => $farmB->id,
+            'plot_code' => $plotA->plot_code,
+            'name' => $plotA->name,
+            'area_hectares' => '3.00',
+            'status' => FarmPlot::STATUS_FALLOW,
+        ])->assertSessionHasErrors(['farm_id', 'status']);
+
+        // Cannot mark Farm Inactive while one of its plots has an Active cycle
+        $this->actingAs($admin)->put(route('farms.update', $farmA), [
+            'farm_code' => $farmA->farm_code,
+            'farmer_id' => $farmA->farmer_id,
+            'name' => $farmA->name,
+            'location' => $farmA->location,
+            'total_area_hectares' => '10.00',
+            'status' => Farm::STATUS_INACTIVE,
+        ])->assertSessionHasErrors('status');
+    }
 }

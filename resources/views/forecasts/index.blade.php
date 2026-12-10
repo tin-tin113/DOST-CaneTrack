@@ -67,7 +67,11 @@
                 @if(!empty($autoRefreshSummary))
                     <div class="mt-1">
                         <strong>Reason / Trigger:</strong>
-                        {{ $autoRefreshSummary['trigger_count'] }} updated {{ $autoRefreshSummary['trigger_type'] }} since Run #{{ $autoRefreshSummary['previous_run_id'] }}
+                        @if($autoRefreshSummary['trigger_count'] > 0)
+                            {{ $autoRefreshSummary['trigger_count'] }} {{ $autoRefreshSummary['trigger_action'] ?? 'updated' }} {{ $autoRefreshSummary['trigger_type'] }} since Run #{{ $autoRefreshSummary['previous_run_id'] }}
+                        @else
+                            Underlying historical data changed since Run #{{ $autoRefreshSummary['previous_run_id'] }}
+                        @endif
                         @if(!empty($autoRefreshSummary['trigger_items']))
                             &mdash; {{ implode('; ', $autoRefreshSummary['trigger_items']) }}
                             @if($autoRefreshSummary['trigger_count'] > count($autoRefreshSummary['trigger_items']))

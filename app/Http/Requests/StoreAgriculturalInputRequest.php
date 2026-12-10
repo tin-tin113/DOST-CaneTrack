@@ -54,6 +54,12 @@ class StoreAgriculturalInputRequest extends FormRequest
                 'integer',
                 'exists:cropping_cycles,id',
                 function (string $attribute, mixed $value, Closure $fail) use ($plotId, $existingInput, $hasLinkedExpenses): void {
+                    if ($existingInput instanceof AgriculturalInput && $existingInput->croppingCycle?->status === CroppingCycle::STATUS_CLOSED) {
+                        $fail('Cannot edit or move an agricultural input belonging to a Closed cropping cycle.');
+
+                        return;
+                    }
+
                     $cycle = CroppingCycle::query()
                         ->where('id', (int) $value)
                         ->where('farm_plot_id', $plotId)
@@ -97,7 +103,7 @@ class StoreAgriculturalInputRequest extends FormRequest
                     }
                 },
             ],
-            'date_used' => ['required', 'date'],
+            'date_used' => ['required', 'date', 'before_or_equal:today'],
             'remarks' => ['nullable', 'string', 'max:2000'],
         ];
     }

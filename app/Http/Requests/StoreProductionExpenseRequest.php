@@ -30,6 +30,8 @@ class StoreProductionExpenseRequest extends FormRequest
         $user = $this->user();
         $plotId = (int) $this->input('farm_plot_id');
         $cycleId = (int) $this->input('cropping_cycle_id');
+        /** @var ProductionExpense|null $existingExpense */
+        $existingExpense = $this->route('production_expense');
 
         return [
             'farm_plot_id' => [
@@ -46,7 +48,13 @@ class StoreProductionExpenseRequest extends FormRequest
                 'required',
                 'integer',
                 'exists:cropping_cycles,id',
-                function (string $attribute, mixed $value, Closure $fail) use ($plotId): void {
+                function (string $attribute, mixed $value, Closure $fail) use ($plotId, $existingExpense): void {
+                    if ($existingExpense instanceof ProductionExpense && $existingExpense->croppingCycle?->status === CroppingCycle::STATUS_CLOSED) {
+                        $fail('Cannot edit or move a production expense belonging to a Closed cropping cycle.');
+
+                        return;
+                    }
+
                     $cycle = CroppingCycle::query()
                         ->where('id', (int) $value)
                         ->where('farm_plot_id', $plotId)
@@ -86,7 +94,7 @@ class StoreProductionExpenseRequest extends FormRequest
             'category' => ['required', Rule::in(array_keys(ProductionExpense::CATEGORIES))],
             'description' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999.99'],
-            'expense_date' => ['required', 'date'],
+            'expense_date' => ['required', 'date', 'before_or_equal:today'],
             'remarks' => ['nullable', 'string', 'max:2000'],
         ];
     }

@@ -135,6 +135,12 @@ class HarvestRecordController extends Controller
     {
         $this->authorize('delete', $harvestRecord);
 
+        if ($harvestRecord->croppingCycle?->status === CroppingCycle::STATUS_CLOSED) {
+            return redirect()
+                ->route('harvest-records.index')
+                ->with('error', 'Cannot delete a harvest record belonging to a Closed cropping cycle.');
+        }
+
         $harvestRecord->delete();
 
         return redirect()

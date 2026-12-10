@@ -2,13 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Models\AgriculturalInput;
 use App\Models\AuditLog;
 use App\Models\CroppingCycle;
+use App\Models\Farm;
 use App\Models\FarmPlot;
 use App\Models\ForecastRun;
 use App\Models\HarvestRecord;
+use App\Models\ProductionExpense;
 use App\Models\PsaSugarcaneBenchmark;
 use App\Models\User;
+use App\Services\SarimaForecastService;
+use Carbon\Carbon;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\HistoricalForecastSeeder;
 use Database\Seeders\PsaBenchmarkSeeder;
@@ -417,5 +422,194 @@ class ForecastingAndAiTest extends TestCase
         $this->assertSame('gemini', $run->ai_provider);
         $this->assertSame('gemini-2.5-flash-lite', $run->ai_model);
         $this->assertStringContainsString('Recovered seamlessly', (string) $run->ai_summary);
+    }
+
+    public function test_deleting_harvest_record_triggers_auto_refresh_with_deleted_reason(): void
+    {
+        $this->seed(DemoDataSeeder::class);
+        $this->seed(HistoricalForecastSeeder::class);
+
+        $admin = User::query()->where('role', User::ROLE_ADMIN)->firstOrFail();
+
+        $plot = FarmPlot::query()->firstOrFail();
+        $cycle = CroppingCycle::query()->where('status', CroppingCycle::STATUS_ACTIVE)->firstOrFail();
+
+        $record = HarvestRecord::query()->create([
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $cycle->id,
+            'recorded_by' => $admin->id,
+            'harvest_date' => '2026-11-25',
+            'quantity' => 120.000,
+            'unit' => HarvestRecord::UNIT_TONS,
+            'remarks' => 'Temporary record to delete',
+        ]);
+
+        // Generate run including the temporary harvest record
+        $this->actingAs($admin)->post(route('forecasts.store'), [
+            'target_metric' => ForecastRun::METRIC_HARVEST_MT,
+            'frequency' => ForecastRun::FREQ_MONTHLY,
+            'horizon' => 6,
+        ]);
+
+        // Advance test clock so only the subsequent deletion is newer than Run #1
+        $this->travel(5)->minutes();
+
+        // Delete the harvest record — auto-refresh must detect the deletion
+        $record->delete();
+
+        $this->actingAs($admin)
+            ->get(route('forecasts.index'))
+            ->assertOk()
+            ->assertSee('Forecast Automatically Updated')
+            ->assertSee('deleted')
+            ->assertSee('[Deleted]')
+            ->assertSee('120.00 MT');
+
+        $this->assertSame(2, ForecastRun::query()->count());
+    }
+
+    public function test_auto_refresh_respects_farm_scope_and_ignores_linked_expenses(): void
+    {
+        $this->seed(DemoDataSeeder::class);
+        $this->seed(HistoricalForecastSeeder::class);
+
+        $admin = User::query()->where('role', User::ROLE_ADMIN)->firstOrFail();
+        $farms = Farm::query()->orderBy('id')->take(2)->get();
+        $farmA = $farms[0];
+        $farmB = $farms[1];
+
+        // Generate a harvest forecast scoped strictly to Farm A
+        $this->actingAs($admin)->post(route('forecasts.store'), [
+            'scope' => (string) $farmA->id,
+            'target_metric' => ForecastRun::METRIC_HARVEST_MT,
+            'frequency' => ForecastRun::FREQ_MONTHLY,
+            'horizon' => 6,
+        ]);
+
+        $this->travel(5)->minutes();
+
+        // Add a harvest to Farm B (unrelated farm) — must NOT trigger auto-refresh for Farm A
+        $plotB = $farmB->plots()->firstOrFail();
+        $cycleB = CroppingCycle::factory()->create([
+            'farm_plot_id' => $plotB->id,
+            'planting_date' => '2026-01-01',
+            'status' => CroppingCycle::STATUS_ACTIVE,
+        ]);
+
+        HarvestRecord::query()->create([
+            'farm_plot_id' => $plotB->id,
+            'cropping_cycle_id' => $cycleB->id,
+            'recorded_by' => $admin->id,
+            'harvest_date' => '2026-11-20',
+            'quantity' => 80.000,
+            'unit' => HarvestRecord::UNIT_TONS,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('forecasts.index'))
+            ->assertOk()
+            ->assertDontSee('Forecast Automatically Updated');
+
+        $this->assertSame(1, ForecastRun::query()->count());
+
+        // Generate an expense forecast for Farm A
+        $this->actingAs($admin)->post(route('forecasts.store'), [
+            'scope' => (string) $farmA->id,
+            'target_metric' => ForecastRun::METRIC_EXPENSES_PHP,
+            'frequency' => ForecastRun::FREQ_MONTHLY,
+            'horizon' => 6,
+        ]);
+
+        $this->travel(5)->minutes();
+
+        // Add a LINKED expense receipt on Farm A — excluded from SARIMA, so must NOT trigger auto-refresh
+        $plotA = $farmA->plots()->firstOrFail();
+        $existingInput = AgriculturalInput::query()->where('farm_plot_id', $plotA->id)->firstOrFail();
+
+        ProductionExpense::query()->create([
+            'farm_plot_id' => $plotA->id,
+            'cropping_cycle_id' => $existingInput->cropping_cycle_id,
+            'agricultural_input_id' => $existingInput->id,
+            'recorded_by' => $admin->id,
+            'category' => ProductionExpense::CATEGORY_FERTILIZER,
+            'description' => 'Linked receipt ignored by SARIMA',
+            'amount' => $existingInput->total_cost,
+            'expense_date' => '2026-11-15',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('forecasts.index'))
+            ->assertOk()
+            ->assertDontSee('Forecast Automatically Updated');
+
+        $this->assertSame(2, ForecastRun::query()->count());
+    }
+
+    public function test_single_farm_forecast_passes_farm_scoped_expense_context_to_ai_and_anchors_series(): void
+    {
+        $this->seed(DemoDataSeeder::class);
+        $this->seed(HistoricalForecastSeeder::class);
+
+        $admin = User::query()->where('role', User::ROLE_ADMIN)->firstOrFail();
+        $farmA = Farm::query()->orderBy('id')->firstOrFail();
+
+        /** @var \App\Services\ProductionMetricsService $metrics */
+        $metrics = app(\App\Services\ProductionMetricsService::class);
+        $farmAExpenses = $metrics->getExpenseSummary($admin, ['farm_id' => $farmA->id])['total_recorded_expenses'];
+        $allFarmsExpenses = $metrics->getExpenseSummary($admin)['total_recorded_expenses'];
+        $this->assertNotSame($farmAExpenses, $allFarmsExpenses);
+
+        config()->set('services.gemini.api_key', 'test-scoped-context-key');
+
+        $capturedPrompt = '';
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => function (\Illuminate\Http\Client\Request $request) use (&$capturedPrompt) {
+                $capturedPrompt = json_encode($request->data());
+
+                return Http::response([
+                    'candidates' => [[
+                        'content' => ['parts' => [[
+                            'text' => json_encode([
+                                'summary' => 'Scoped farm analysis completed.',
+                                'recommendations' => [[
+                                    'title' => 'Schedule Milling',
+                                    'detail' => 'Prepare hauling for peak months.',
+                                    'priority' => 'medium',
+                                ]],
+                            ]),
+                        ]]],
+                    ]],
+                ], 200);
+            },
+        ]);
+
+        $this->actingAs($admin)->post(route('forecasts.store'), [
+            'scope' => (string) $farmA->id,
+            'target_metric' => ForecastRun::METRIC_HARVEST_MT,
+            'frequency' => ForecastRun::FREQ_MONTHLY,
+            'horizon' => 3,
+        ])->assertRedirect();
+
+        $this->assertStringContainsString($farmAExpenses, $capturedPrompt);
+        $this->assertStringNotContainsString($allFarmsExpenses, $capturedPrompt);
+
+        // Verify SarimaForecastService excludes future-dated records and anchors trailing series to last completed period
+        $plot = $farmA->plots()->firstOrFail();
+        $cycle = CroppingCycle::query()->where('farm_plot_id', $plot->id)->firstOrFail();
+
+        HarvestRecord::query()->create([
+            'farm_plot_id' => $plot->id,
+            'cropping_cycle_id' => $cycle->id,
+            'recorded_by' => $admin->id,
+            'harvest_date' => Carbon::now()->addYears(2)->toDateString(),
+            'quantity' => 999.000,
+            'unit' => HarvestRecord::UNIT_TONS,
+        ]);
+
+        /** @var SarimaForecastService $sarima */
+        $sarima = app(SarimaForecastService::class);
+        $series = $sarima->aggregateFromDatabase($admin, ForecastRun::METRIC_HARVEST_MT, ForecastRun::FREQ_MONTHLY, $farmA->id);
+        $lastCompletedMonth = Carbon::now()->startOfMonth()->subMonth()->format('Y-m');
+        $this->assertSame($lastCompletedMonth, end($series)['period']);
     }
 }

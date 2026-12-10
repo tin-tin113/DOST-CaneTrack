@@ -132,6 +132,12 @@ class CultivationActivityController extends Controller
     {
         $this->authorize('delete', $cultivationActivity);
 
+        if ($cultivationActivity->croppingCycle?->status === CroppingCycle::STATUS_CLOSED) {
+            return redirect()
+                ->route('cultivation-activities.index')
+                ->with('error', 'Cannot delete a cultivation activity belonging to a Closed cropping cycle.');
+        }
+
         $cultivationActivity->delete();
 
         return redirect()

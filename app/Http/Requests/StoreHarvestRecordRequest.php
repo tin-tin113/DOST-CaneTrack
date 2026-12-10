@@ -29,6 +29,8 @@ class StoreHarvestRecordRequest extends FormRequest
     {
         $user = $this->user();
         $plotId = (int) $this->input('farm_plot_id');
+        /** @var HarvestRecord|null $existingRecord */
+        $existingRecord = $this->route('harvest_record');
 
         return [
             'farm_plot_id' => [
@@ -45,7 +47,13 @@ class StoreHarvestRecordRequest extends FormRequest
                 'required',
                 'integer',
                 'exists:cropping_cycles,id',
-                function (string $attribute, mixed $value, Closure $fail) use ($plotId): void {
+                function (string $attribute, mixed $value, Closure $fail) use ($plotId, $existingRecord): void {
+                    if ($existingRecord instanceof HarvestRecord && $existingRecord->croppingCycle?->status === CroppingCycle::STATUS_CLOSED) {
+                        $fail('Cannot edit or move a harvest record belonging to a Closed cropping cycle.');
+
+                        return;
+                    }
+
                     $cycle = CroppingCycle::query()
                         ->where('id', (int) $value)
                         ->where('farm_plot_id', $plotId)
@@ -72,6 +80,7 @@ class StoreHarvestRecordRequest extends FormRequest
                 'bail',
                 'required',
                 'date',
+                'before_or_equal:today',
                 function (string $attribute, mixed $value, Closure $fail): void {
                     $cycleId = (int) $this->input('cropping_cycle_id');
                     $cycle = CroppingCycle::query()->find($cycleId);

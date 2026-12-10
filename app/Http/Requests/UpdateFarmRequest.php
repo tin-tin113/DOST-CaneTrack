@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\CroppingCycle;
 use App\Models\Farm;
 use App\Models\User;
 use Closure;
@@ -44,7 +45,19 @@ class UpdateFarmRequest extends FormRequest
                     }
                 },
             ],
-            'status' => ['required', Rule::in(array_keys(Farm::STATUSES))],
+            'status' => [
+                'required',
+                Rule::in(array_keys(Farm::STATUSES)),
+                function (string $attribute, mixed $value, Closure $fail) use ($farm): void {
+                    if (
+                        $farm !== null
+                        && $value !== Farm::STATUS_ACTIVE
+                        && $farm->plots()->whereHas('croppingCycles', fn ($q) => $q->where('status', CroppingCycle::STATUS_ACTIVE))->exists()
+                    ) {
+                        $fail('Cannot mark this farm as Inactive while one or more of its plots still have an Active cropping cycle. Mark active cycles as Harvested or Closed first.');
+                    }
+                },
+            ],
             'notes' => ['nullable', 'string', 'max:2000'],
             'recordkeeper_ids' => ['nullable', 'array'],
             'recordkeeper_ids.*' => ['integer', Rule::exists('users', 'id')->where('role', User::ROLE_RECORDKEEPER)],

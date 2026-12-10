@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\CroppingCycle;
+use App\Models\Farm;
 use App\Models\FarmPlot;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -48,7 +49,13 @@ class StoreCroppingCycleRequest extends FormRequest
                         return;
                     }
 
-                    $plot = FarmPlot::query()->find($plotId);
+                    $plot = FarmPlot::query()->with('farm')->find($plotId);
+                    if ($plot !== null && $plot->farm?->status !== Farm::STATUS_ACTIVE) {
+                        $fail('An active cropping cycle can only be created on an Active farm. Update the farm status first.');
+
+                        return;
+                    }
+
                     if ($plot !== null && $plot->status !== FarmPlot::STATUS_ACTIVE) {
                         $fail('An active cropping cycle can only be created on an Active farm plot. Update the plot status first.');
 

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\AgriculturalInput;
+use App\Models\AuditLog;
 use App\Models\Farm;
+use App\Models\FarmPlot;
 use App\Models\ForecastRun;
 use App\Models\HarvestRecord;
 use App\Models\ProductionExpense;
@@ -179,7 +181,11 @@ class ForecastController extends Controller
             'metrics' => $forecastRun->metrics ?? [],
         ];
 
-        $aiContext = $this->buildAiContext($user, $forecastRun->data_source === ForecastRun::SOURCE_PSA_BENCHMARK);
+        $aiContext = $this->buildAiContext(
+            $user,
+            $forecastRun->data_source === ForecastRun::SOURCE_PSA_BENCHMARK,
+            $forecastRun->farm_id
+        );
 
         $aiInsights = $this->aiAdvisoryService->generateInsights(
             $sarimaResult,
@@ -375,7 +381,7 @@ class ForecastController extends Controller
                 ? "{$farm->farm_code} — {$farm->name}"
                 : ($user->isAdmin() ? 'All Registered Farms' : 'All Assigned Farms');
 
-            $aiContext = $this->buildAiContext($user, false);
+            $aiContext = $this->buildAiContext($user, false, $farmId);
         }
 
         $sarimaResult = $this->sarimaService->runSarima(
@@ -421,7 +427,7 @@ class ForecastController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function buildAiContext(User $user, bool $isPsaBenchmark): array
+    private function buildAiContext(User $user, bool $isPsaBenchmark, ?int $farmId = null): array
     {
         if ($isPsaBenchmark) {
             return [
@@ -431,7 +437,8 @@ class ForecastController extends Controller
             ];
         }
 
-        $expenseSummary = $this->metricsService->getExpenseSummary($user);
+        $filters = $farmId !== null ? ['farm_id' => $farmId] : [];
+        $expenseSummary = $this->metricsService->getExpenseSummary($user, $filters);
         $topCategory = collect($expenseSummary['by_category'])
             ->sortByDesc(fn (array $item) => (float) $item['total'])
             ->first();
@@ -452,28 +459,171 @@ class ForecastController extends Controller
             return false;
         }
 
+        $farmId = $latestRun->farm_id;
         $latestUpdated = null;
 
         if ($latestRun->target_metric === ForecastRun::METRIC_HARVEST_MT) {
             $latestUpdated = HarvestRecord::query()
                 ->accessibleBy($user)
+                ->when($farmId !== null, fn ($q) => $q->whereHas('farmPlot', fn ($p) => $p->where('farm_id', $farmId)))
                 ->max('updated_at');
         } else {
             $latestExpense = ProductionExpense::query()
                 ->accessibleBy($user)
+                ->directOnly()
+                ->when($farmId !== null, fn ($q) => $q->whereHas('farmPlot', fn ($p) => $p->where('farm_id', $farmId)))
                 ->max('updated_at');
             $latestInput = AgriculturalInput::query()
                 ->accessibleBy($user)
+                ->when($farmId !== null, fn ($q) => $q->whereHas('farmPlot', fn ($p) => $p->where('farm_id', $farmId)))
                 ->max('updated_at');
 
             $latestUpdated = collect([$latestExpense, $latestInput])->filter()->max();
         }
 
-        if (! $latestUpdated || ! $latestRun->created_at) {
-            return false;
+        if ($latestUpdated && $latestRun->created_at && Carbon::parse($latestUpdated)->gt($latestRun->created_at)) {
+            return true;
         }
 
-        return Carbon::parse($latestUpdated)->gt($latestRun->created_at);
+        if ($latestRun->created_at && $this->getDeletedTriggersSince($user, $latestRun) !== []) {
+            return true;
+        }
+
+        return $this->hasHistoricalSeriesChanged($user, $latestRun);
+    }
+
+    /**
+     * Detect deleted harvest/expense/input records in Audit Logs affecting a forecast run's scope.
+     *
+     * @return list<array{label: string, period: string|null}>
+     */
+    private function getDeletedTriggersSince(User $user, ForecastRun $run): array
+    {
+        if (! $run->created_at) {
+            return [];
+        }
+
+        $types = $run->target_metric === ForecastRun::METRIC_HARVEST_MT
+            ? [HarvestRecord::class]
+            : [ProductionExpense::class, AgriculturalInput::class];
+
+        $logs = AuditLog::query()
+            ->where('event', AuditLog::EVENT_DELETED)
+            ->whereIn('auditable_type', $types)
+            ->where('created_at', '>', $run->created_at)
+            ->latest('created_at')
+            ->get();
+
+        if ($logs->isEmpty()) {
+            return [];
+        }
+
+        $accessiblePlotIds = FarmPlot::query()
+            ->accessibleBy($user)
+            ->when($run->farm_id !== null, fn ($q) => $q->where('farm_id', $run->farm_id))
+            ->pluck('name', 'id');
+
+        $deleted = [];
+
+        foreach ($logs as $log) {
+            $old = is_array($log->old_values) ? $log->old_values : [];
+            $plotId = isset($old['farm_plot_id']) ? (int) $old['farm_plot_id'] : 0;
+
+            if ($plotId <= 0 || ! $accessiblePlotIds->has($plotId)) {
+                continue;
+            }
+
+            // Linked production expenses are excluded from SARIMA totals, so deleting them does not affect forecasts.
+            if ($log->auditable_type === ProductionExpense::class && ! empty($old['agricultural_input_id'])) {
+                continue;
+            }
+
+            $plotName = $accessiblePlotIds->get($plotId);
+            $plotSuffix = $plotName ? " ({$plotName})" : '';
+
+            $rawDate = match ($log->auditable_type) {
+                HarvestRecord::class => $old['harvest_date'] ?? null,
+                ProductionExpense::class => $old['expense_date'] ?? null,
+                AgriculturalInput::class => $old['date_used'] ?? null,
+                default => null,
+            };
+
+            $parsedDate = null;
+            if ($rawDate) {
+                try {
+                    $parsedDate = Carbon::parse((string) $rawDate);
+                } catch (\Throwable) {
+                    $parsedDate = null;
+                }
+            }
+
+            $dateStr = $parsedDate?->format('M d, Y') ?? 'Unknown date';
+            $period = $parsedDate
+                ? ($run->frequency === ForecastRun::FREQ_QUARTERLY
+                    ? $parsedDate->year.'-Q'.$parsedDate->quarter
+                    : $parsedDate->format('Y-m'))
+                : null;
+
+            if ($log->auditable_type === HarvestRecord::class) {
+                $mt = number_format(((float) ($old['quantity_kg'] ?? 0)) / 1000, 2);
+                $label = "[Deleted] {$dateStr} · {$mt} MT{$plotSuffix}";
+            } elseif ($log->auditable_type === AgriculturalInput::class) {
+                $amt = number_format((float) ($old['total_cost'] ?? 0), 2);
+                $label = "[Deleted] {$dateStr} · PHP {$amt} [Input]{$plotSuffix}";
+            } else {
+                $amt = number_format((float) ($old['amount'] ?? 0), 2);
+                $label = "[Deleted] {$dateStr} · PHP {$amt}{$plotSuffix}";
+            }
+
+            $deleted[] = [
+                'label' => $label,
+                'period' => $period,
+            ];
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * Secondary safeguard: detect if the underlying historical database series changed (e.g., silent deletion).
+     */
+    private function hasHistoricalSeriesChanged(User $user, ForecastRun $latestRun): bool
+    {
+        $currentSeries = $this->sarimaService->aggregateFromDatabase(
+            $user,
+            $latestRun->target_metric,
+            $latestRun->frequency,
+            $latestRun->farm_id
+        );
+
+        $normalize = static function (array $series): array {
+            $map = [];
+            foreach ($series as $point) {
+                $period = (string) ($point['period'] ?? '');
+                $value = round((float) ($point['value'] ?? 0), 2);
+                if ($period !== '' && $value > 0.0) {
+                    $map[$period] = $value;
+                }
+            }
+            ksort($map);
+
+            return $map;
+        };
+
+        $currentMap = $normalize($currentSeries);
+        $storedMap = $normalize($latestRun->historical_series ?? []);
+
+        if (array_keys($currentMap) !== array_keys($storedMap)) {
+            return true;
+        }
+
+        foreach ($currentMap as $period => $value) {
+            if (abs($value - $storedMap[$period]) > 0.02) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -486,6 +636,7 @@ class ForecastController extends Controller
      *     new_total: float,
      *     delta: float,
      *     delta_pct: float|null,
+     *     trigger_action: string,
      *     trigger_type: string,
      *     trigger_count: int,
      *     trigger_items: list<string>,
@@ -501,8 +652,11 @@ class ForecastController extends Controller
             : Carbon::now()->format('Y-m');
 
         $triggerItems = [];
-        $triggerCount = 0;
+        $updatedCount = 0;
         $allInCurrentPeriod = true;
+
+        $deletedTriggers = $this->getDeletedTriggersSince($user, $previousRun);
+        $deletedCount = count($deletedTriggers);
 
         if ($previousRun->target_metric === ForecastRun::METRIC_HARVEST_MT) {
             $query = HarvestRecord::query()
@@ -515,7 +669,8 @@ class ForecastController extends Controller
             }
 
             $records = $query->latest('updated_at')->get();
-            $triggerCount = $records->count();
+            $updatedCount = $records->count();
+            $triggerCount = $updatedCount + $deletedCount;
             $triggerType = $triggerCount === 1 ? 'Harvest Record' : 'Harvest Records';
 
             foreach ($records->take(3) as $rec) {
@@ -556,7 +711,8 @@ class ForecastController extends Controller
 
             $expenses = $expenseQuery->latest('updated_at')->get();
             $inputs = $inputQuery->latest('updated_at')->get();
-            $triggerCount = $expenses->count() + $inputs->count();
+            $updatedCount = $expenses->count() + $inputs->count();
+            $triggerCount = $updatedCount + $deletedCount;
             $triggerType = $triggerCount === 1 ? 'Expense / Input Record' : 'Expense / Input Records';
 
             foreach ($expenses->take(3) as $exp) {
@@ -585,6 +741,23 @@ class ForecastController extends Controller
             }
         }
 
+        foreach (array_slice($deletedTriggers, 0, max(0, 3 - count($triggerItems))) as $del) {
+            $triggerItems[] = $del['label'];
+        }
+
+        foreach ($deletedTriggers as $del) {
+            if ($del['period'] !== null && $del['period'] !== $currentPeriod) {
+                $allInCurrentPeriod = false;
+                break;
+            }
+        }
+
+        $triggerAction = match (true) {
+            $updatedCount > 0 && $deletedCount > 0 => 'updated/deleted',
+            $deletedCount > 0 => 'deleted',
+            default => 'updated',
+        };
+
         $previousTotal = $previousRun->projectedTotal();
         $newTotal = $newRun->projectedTotal();
         $delta = round($newTotal - $previousTotal, 2);
@@ -596,6 +769,7 @@ class ForecastController extends Controller
             'new_total' => $newTotal,
             'delta' => $delta,
             'delta_pct' => $deltaPct,
+            'trigger_action' => $triggerAction,
             'trigger_type' => $triggerType,
             'trigger_count' => $triggerCount,
             'trigger_items' => $triggerItems,
