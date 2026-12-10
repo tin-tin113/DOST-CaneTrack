@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\AgriculturalInput;
 use App\Models\AuditLog;
+use App\Models\CroppingCycle;
 use App\Models\Farm;
 use App\Models\FarmPlot;
 use App\Models\ForecastRun;
+use App\Models\ForecastRunMessage;
 use App\Models\HarvestRecord;
 use App\Models\ProductionExpense;
 use App\Models\PsaSugarcaneBenchmark;
@@ -85,6 +87,7 @@ class ForecastController extends Controller
             'farms' => $farms,
             'recentRuns' => $recentRuns,
             'activeRun' => $activeRun,
+            'chatMessages' => $this->loadChatMessages($user, $activeRun),
             'autoRefreshed' => $autoRefreshed,
             'autoRefreshSummary' => $autoRefreshSummary,
             'metrics' => ForecastRun::METRICS,
@@ -121,6 +124,7 @@ class ForecastController extends Controller
             'farms' => $farms,
             'recentRuns' => $recentRuns,
             'activeRun' => $forecastRun->load(['user:id,name', 'farm:id,farm_code,name']),
+            'chatMessages' => $this->loadChatMessages($user, $forecastRun),
             'autoRefreshed' => false,
             'autoRefreshSummary' => null,
             'metrics' => ForecastRun::METRICS,
@@ -234,21 +238,121 @@ class ForecastController extends Controller
 
         $validated = $request->validate([
             'question' => ['required', 'string', 'min:3', 'max:300'],
+            'history' => ['nullable', 'array', 'max:6'],
+            'history.*.role' => ['required_with:history', 'string', Rule::in(['user', 'assistant'])],
+            'history.*.text' => ['required_with:history', 'string', 'max:1000'],
         ]);
+
+        $question = trim($validated['question']);
+
+        $recentSaved = ForecastRunMessage::query()
+            ->where('forecast_run_id', $forecastRun->id)
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->take(3)
+            ->get(['question', 'answer'])
+            ->reverse()
+            ->values();
+
+        $history = [];
+        foreach ($recentSaved as $saved) {
+            $history[] = ['role' => 'user', 'text' => (string) $saved->question];
+            $history[] = ['role' => 'assistant', 'text' => (string) $saved->answer];
+        }
+        if ($history === []) {
+            $history = $validated['history'] ?? [];
+        }
+
+        $aiContext = $this->buildAiContext(
+            $user,
+            $forecastRun->data_source === ForecastRun::SOURCE_PSA_BENCHMARK,
+            $forecastRun->farm_id
+        );
 
         $reply = $this->aiAdvisoryService->answerQuestion(
             $forecastRun,
-            trim($validated['question']),
-            app()->getLocale()
+            $question,
+            app()->getLocale(),
+            $aiContext,
+            $history
         );
 
+        $savedMessage = ForecastRunMessage::query()->create([
+            'forecast_run_id' => $forecastRun->id,
+            'user_id' => $user->id,
+            'question' => $question,
+            'answer' => $reply['answer'],
+            'provider' => $reply['provider'],
+            'model' => $reply['model'],
+            'latency_ms' => $reply['latency_ms'],
+        ]);
+
+        // Cap saved chat history to the latest 20 exchanges per user per forecast run
+        $staleIds = ForecastRunMessage::query()
+            ->where('forecast_run_id', $forecastRun->id)
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->skip(20)
+            ->take(100)
+            ->pluck('id');
+
+        if ($staleIds->isNotEmpty()) {
+            ForecastRunMessage::query()->whereIn('id', $staleIds)->delete();
+        }
+
         return response()->json([
+            'id' => $savedMessage->id,
             'provider' => $reply['provider'],
             'model' => $reply['model'],
             'latency_ms' => $reply['latency_ms'],
             'generated_at' => Carbon::now()->format('h:i A'),
             'answer' => $reply['answer'],
         ]);
+    }
+
+    public function clearAiMessages(Request $request, ForecastRun $forecastRun): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless(
+            ForecastRun::query()->accessibleBy($user)->whereKey($forecastRun->id)->exists(),
+            403
+        );
+
+        ForecastRunMessage::query()
+            ->where('forecast_run_id', $forecastRun->id)
+            ->where('user_id', $user->id)
+            ->delete();
+
+        return response()->json(['cleared' => true]);
+    }
+
+    /**
+     * @return list<array{id: int, question: string, answer: string, provider: string, model: string|null, latency_ms: int|null}>
+     */
+    private function loadChatMessages(User $user, ?ForecastRun $run): array
+    {
+        if ($run === null) {
+            return [];
+        }
+
+        return ForecastRunMessage::query()
+            ->where('forecast_run_id', $run->id)
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->take(20)
+            ->get(['id', 'question', 'answer', 'provider', 'model', 'latency_ms'])
+            ->reverse()
+            ->values()
+            ->map(fn (ForecastRunMessage $msg): array => [
+                'id' => $msg->id,
+                'question' => $msg->question,
+                'answer' => $msg->answer,
+                'provider' => $msg->provider,
+                'model' => $msg->model,
+                'latency_ms' => $msg->latency_ms,
+            ])
+            ->all();
     }
 
     public function print(Request $request, ForecastRun $forecastRun): View
@@ -429,24 +533,143 @@ class ForecastController extends Controller
      */
     private function buildAiContext(User $user, bool $isPsaBenchmark, ?int $farmId = null): array
     {
+        $asOfDate = Carbon::now()->toDateString();
+
         if ($isPsaBenchmark) {
             return [
                 'dataset_type' => 'Official Philippine Statistics Authority (PSA OpenSTAT) regional sugarcane production benchmark',
                 'region' => 'Region VI (Western Visayas, Philippines — includes Negros Occidental pre-2024 NIR split)',
                 'unit' => 'Metric Tons (MT) of Sugarcane for Centrifugal Sugar',
+                'context_as_of' => $asOfDate,
             ];
         }
 
         $filters = $farmId !== null ? ['farm_id' => $farmId] : [];
         $expenseSummary = $this->metricsService->getExpenseSummary($user, $filters);
-        $topCategory = collect($expenseSummary['by_category'])
-            ->sortByDesc(fn (array $item) => (float) $item['total'])
-            ->first();
+        $recent12mExpenseSummary = $this->metricsService->getExpenseSummary(
+            $user,
+            array_merge($filters, ['date_from' => Carbon::now()->subYear()->toDateString()])
+        );
+        $totalExpensesFloat = (float) $expenseSummary['total_recorded_expenses'];
 
-        return [
+        $sortedCategories = collect($expenseSummary['by_category'])
+            ->sortByDesc(fn (array $item) => (float) $item['total'])
+            ->values();
+
+        $topCategory = $sortedCategories->first();
+        $topCategories = $sortedCategories
+            ->take(3)
+            ->map(fn (array $item): array => [
+                'label' => $item['label'],
+                'total_php' => round((float) $item['total'], 2),
+                'share_pct' => $totalExpensesFloat > 0
+                    ? round(((float) $item['total'] / $totalExpensesFloat) * 100, 1)
+                    : 0.0,
+            ])
+            ->all();
+
+        $harvestSummary = $this->metricsService->getHarvestSummary($user, $filters);
+
+        $historicalHarvestByYear = array_map(
+            fn (array $row): array => [
+                'year' => $row['year'],
+                'total_mt' => round((float) $row['total_mt'], 2),
+                'count' => (int) $row['count'],
+            ],
+            array_slice($harvestSummary['historical_by_year'], 0, 5)
+        );
+
+        $topPlotsByHarvest = array_map(
+            fn (array $row): array => [
+                'plot_code' => $row['plot_code'],
+                'plot_name' => $row['plot_name'],
+                'farm_name' => $row['farm_name'],
+                'total_mt' => round((float) $row['total_mt'], 2),
+                'count' => (int) $row['count'],
+            ],
+            array_slice($harvestSummary['by_plot'], 0, 8)
+        );
+
+        $activePlotsQuery = FarmPlot::query()
+            ->accessibleBy($user)
+            ->where('status', FarmPlot::STATUS_ACTIVE)
+            ->when($farmId !== null, fn ($q) => $q->where('farm_id', $farmId));
+
+        $activePlotsCount = (clone $activePlotsQuery)->count();
+        $activeAreaHectares = round((float) (clone $activePlotsQuery)->sum('area_hectares'), 2);
+        $activePlotsDetail = (clone $activePlotsQuery)
+            ->with('farm:id,name')
+            ->orderBy('plot_code')
+            ->take(12)
+            ->get(['id', 'farm_id', 'plot_code', 'name', 'area_hectares', 'sugarcane_variety'])
+            ->map(fn (FarmPlot $plot): array => [
+                'plot_code' => $plot->plot_code,
+                'name' => $plot->name,
+                'farm_name' => $plot->farm?->name,
+                'area_hectares' => round((float) $plot->area_hectares, 2),
+                'sugarcane_variety' => $plot->sugarcane_variety,
+            ])
+            ->all();
+
+        $activeCycles = CroppingCycle::query()
+            ->accessibleBy($user)
+            ->where('status', CroppingCycle::STATUS_ACTIVE)
+            ->when($farmId !== null, fn ($q) => $q->whereHas('farmPlot', fn ($p) => $p->where('farm_id', $farmId)))
+            ->with('farmPlot:id,plot_code,name')
+            ->orderByDesc('planting_date')
+            ->get(['id', 'farm_plot_id', 'cycle_code', 'crop_type', 'planting_date', 'expected_harvest_date']);
+
+        $activeCropMix = $activeCycles
+            ->filter(fn (CroppingCycle $c) => filled($c->crop_type))
+            ->groupBy(fn (CroppingCycle $c) => CroppingCycle::CROP_TYPES[$c->crop_type] ?? $c->crop_type)
+            ->map(fn ($group) => $group->count())
+            ->all();
+
+        $activeCroppingCycles = $activeCycles
+            ->take(12)
+            ->map(fn (CroppingCycle $c): array => [
+                'cycle_code' => $c->cycle_code,
+                'plot_name' => $c->farmPlot?->name,
+                'crop_type' => $c->cropTypeLabel(),
+                'planting_date' => $c->planting_date?->format('Y-m-d'),
+                'expected_harvest_date' => $c->expected_harvest_date?->format('Y-m-d'),
+            ])
+            ->all();
+
+        $context = [
+            'context_as_of' => $asOfDate,
+            'expense_scope_note' => 'total_recorded_expenses_php is all-time cumulative (direct expenses + agricultural inputs, no double-counting) including the current in-progress period; recent_12m_expenses_php covers the last 12 months.',
             'top_expense_category' => $topCategory['label'] ?? null,
+            'top_expense_categories' => $topCategories,
             'total_recorded_expenses_php' => $expenseSummary['total_recorded_expenses'],
+            'recent_12m_expenses_php' => $recent12mExpenseSummary['total_recorded_expenses'],
+            'total_recorded_harvest_mt' => round((float) $harvestSummary['total_metric_tons'], 2),
+            'harvest_records_count' => (int) $harvestSummary['record_count'],
+            'historical_harvest_by_year' => $historicalHarvestByYear,
+            'top_plots_by_harvest' => $topPlotsByHarvest,
+            'active_plots_count' => $activePlotsCount,
+            'active_area_hectares' => $activeAreaHectares,
+            'active_plots_detail' => $activePlotsDetail,
+            'active_crop_mix' => $activeCropMix,
+            'active_cropping_cycles' => $activeCroppingCycles,
         ];
+
+        if ($farmId === null) {
+            $context['farms_in_scope'] = Farm::query()
+                ->accessibleBy($user)
+                ->orderBy('farm_code')
+                ->take(10)
+                ->get(['farm_code', 'name', 'total_area_hectares', 'status'])
+                ->map(fn (Farm $farm): array => [
+                    'farm_code' => $farm->farm_code,
+                    'name' => $farm->name,
+                    'total_area_hectares' => round((float) $farm->total_area_hectares, 2),
+                    'status' => $farm->status,
+                ])
+                ->all();
+        }
+
+        return $context;
     }
 
     private function shouldAutoGenerate(User $user, ?ForecastRun $latestRun): bool
@@ -610,8 +833,16 @@ class ForecastController extends Controller
             return $map;
         };
 
+        $storedSeries = $latestRun->historical_series ?? [];
+        $currentLastPeriod = $currentSeries !== [] ? (string) ($currentSeries[array_key_last($currentSeries)]['period'] ?? '') : '';
+        $storedLastPeriod = $storedSeries !== [] ? (string) ($storedSeries[array_key_last($storedSeries)]['period'] ?? '') : '';
+
+        if ($currentLastPeriod !== '' && $storedLastPeriod !== '' && $currentLastPeriod !== $storedLastPeriod) {
+            return true;
+        }
+
         $currentMap = $normalize($currentSeries);
-        $storedMap = $normalize($latestRun->historical_series ?? []);
+        $storedMap = $normalize($storedSeries);
 
         if (array_keys($currentMap) !== array_keys($storedMap)) {
             return true;

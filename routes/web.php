@@ -82,6 +82,8 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::post('/forecasts/{forecastRun}/ask-ai', [ForecastController::class, 'askAi'])
         ->middleware('throttle:25,1')
         ->name('forecasts.ask-ai');
+    Route::delete('/forecasts/{forecastRun}/ask-ai', [ForecastController::class, 'clearAiMessages'])
+        ->name('forecasts.clear-ai');
     Route::delete('/forecasts/{forecastRun}', [ForecastController::class, 'destroy'])->name('forecasts.destroy');
 
     // Module 1: User Profile Management

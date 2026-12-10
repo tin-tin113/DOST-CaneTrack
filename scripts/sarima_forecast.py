@@ -214,6 +214,37 @@ def build_future_index(last_ts: pd.Timestamp, horizon: int, frequency: str) -> p
     return pd.date_range(start=last_ts, periods=horizon + 1, freq=freq_code)[1:]
 
 
+def extract_forecast_rows(
+    res: Any, future_index: pd.DatetimeIndex, frequency: str
+) -> Optional[List[Dict[str, Any]]]:
+    try:
+        fc_obj = res.get_forecast(steps=len(future_index))
+        raw_mean = fc_obj.predicted_mean.to_numpy(dtype=float)
+        conf_int = fc_obj.conf_int(alpha=0.05).to_numpy(dtype=float)
+    except Exception:
+        return None
+
+    if not np.all(np.isfinite(raw_mean)) or not np.all(np.isfinite(conf_int)):
+        return None
+
+    mean_fc = np.maximum(0.0, raw_mean)
+    forecast_out: List[Dict[str, Any]] = []
+    for i, ts in enumerate(future_index):
+        point_fc = float(mean_fc[i])
+        lower = min(point_fc, max(0.0, float(conf_int[i, 0])))
+        upper = max(point_fc, float(conf_int[i, 1]))
+        forecast_out.append(
+            {
+                "period": format_timestamp(ts, frequency),
+                "forecast": round(point_fc, 2),
+                "lower": round(lower, 2),
+                "upper": round(upper, 2),
+            }
+        )
+
+    return forecast_out
+
+
 def run_forecast(payload: Dict[str, Any]) -> Dict[str, Any]:
     raw_series = payload.get("series", [])
     frequency = payload.get("frequency", "monthly")
@@ -244,90 +275,73 @@ def run_forecast(payload: Dict[str, Any]) -> Dict[str, Any]:
 
         best_res, order, seasonal_order, metrics = fit_best_sarima(series, seasonal_period, test_size)
         if best_res is not None and metrics is not None:
-            fc_obj = best_res.get_forecast(steps=horizon)
-            mean_fc = np.maximum(0.0, fc_obj.predicted_mean.to_numpy(dtype=float))
-            conf_int = fc_obj.conf_int(alpha=0.05).to_numpy(dtype=float)
+            forecast_out = extract_forecast_rows(best_res, future_index, frequency)
+            if forecast_out is not None:
+                p, d, q = order
+                P, D, Q, s = seasonal_order
+                return {
+                    "ok": True,
+                    "model_used": f"SARIMA({p},{d},{q})({P},{D},{Q},{s})",
+                    "is_fallback": False,
+                    "notice": None,
+                    "historical_count": n,
+                    "historical_series": historical_out,
+                    "forecast_series": forecast_out,
+                    "metrics": metrics,
+                }
 
-            forecast_out = []
-            for i, ts in enumerate(future_index):
-                lower = max(0.0, float(conf_int[i, 0]))
-                upper = max(float(mean_fc[i]), float(conf_int[i, 1]))
-                forecast_out.append(
-                    {
-                        "period": format_timestamp(ts, frequency),
-                        "forecast": round(float(mean_fc[i]), 2),
-                        "lower": round(lower, 2),
-                        "upper": round(upper, 2),
-                    }
-                )
-
-            p, d, q = order
-            P, D, Q, s = seasonal_order
-            return {
-                "ok": True,
-                "model_used": f"SARIMA({p},{d},{q})({P},{D},{Q},{s})",
-                "is_fallback": False,
-                "notice": None,
-                "historical_count": n,
-                "historical_series": historical_out,
-                "forecast_series": forecast_out,
-                "metrics": metrics,
-            }
-
-    # Fallback 1: Non-seasonal ARIMA for moderate history (6 <= n < 2*s)
+    # Fallback 1: Non-seasonal ARIMA for moderate history (6 <= n < 2*s) or seasonal convergence failure
     if n >= 6:
         res, order = fit_non_seasonal_arima(series)
         if res is not None:
-            test_size = max(2, min(4, n // 4))
-            train_series = series.iloc[:-test_size]
-            test_series = series.iloc[-test_size:]
-            try:
-                eval_res = SARIMAX(
-                    train_series,
-                    order=order,
-                    seasonal_order=(0, 0, 0, 0),
-                    enforce_stationarity=False,
-                    enforce_invertibility=False,
-                ).fit(disp=False, maxiter=100)
-                preds = np.maximum(0.0, eval_res.forecast(steps=test_size).to_numpy(dtype=float))
-                metrics = compute_metrics(test_series.to_numpy(dtype=float), preds, res.aic)
-            except Exception:
-                fitted = np.maximum(0.0, res.fittedvalues.iloc[-test_size:].to_numpy(dtype=float))
-                metrics = compute_metrics(test_series.to_numpy(dtype=float), fitted, res.aic)
+            forecast_out = extract_forecast_rows(res, future_index, frequency)
+            if forecast_out is not None:
+                test_size = max(2, min(4, n // 4))
+                train_series = series.iloc[:-test_size]
+                test_series = series.iloc[-test_size:]
+                actual_test = test_series.to_numpy(dtype=float)
+                metrics: Optional[Dict[str, Any]] = None
+                try:
+                    eval_res = SARIMAX(
+                        train_series,
+                        order=order,
+                        seasonal_order=(0, 0, 0, 0),
+                        enforce_stationarity=False,
+                        enforce_invertibility=False,
+                    ).fit(disp=False, maxiter=100)
+                    preds = np.maximum(0.0, eval_res.forecast(steps=test_size).to_numpy(dtype=float))
+                    if np.all(np.isfinite(preds)):
+                        metrics = compute_metrics(actual_test, preds, res.aic)
+                except Exception:
+                    metrics = None
 
-            fc_obj = res.get_forecast(steps=horizon)
-            mean_fc = np.maximum(0.0, fc_obj.predicted_mean.to_numpy(dtype=float))
-            conf_int = fc_obj.conf_int(alpha=0.05).to_numpy(dtype=float)
+                if metrics is None:
+                    fitted = np.maximum(0.0, res.fittedvalues.iloc[-test_size:].to_numpy(dtype=float))
+                    if not np.all(np.isfinite(fitted)):
+                        fitted = np.nan_to_num(fitted, nan=0.0, posinf=0.0, neginf=0.0)
+                    metrics = compute_metrics(actual_test, fitted, res.aic)
 
-            forecast_out = []
-            for i, ts in enumerate(future_index):
-                lower = max(0.0, float(conf_int[i, 0]))
-                upper = max(float(mean_fc[i]), float(conf_int[i, 1]))
-                forecast_out.append(
-                    {
-                        "period": format_timestamp(ts, frequency),
-                        "forecast": round(float(mean_fc[i]), 2),
-                        "lower": round(lower, 2),
-                        "upper": round(upper, 2),
-                    }
+                p, d, q = order
+                notice = (
+                    "Seasonal SARIMA did not converge cleanly on this series; showing non-seasonal ARIMA estimate."
+                    if n >= seasonal_period * 2
+                    else (
+                        f"Only {n} {frequency} periods available; full seasonal SARIMA (s={seasonal_period}) "
+                        f"requires at least {seasonal_period * 2} periods. Showing non-seasonal ARIMA estimate."
+                    )
                 )
+                return {
+                    "ok": True,
+                    "model_used": f"ARIMA({p},{d},{q}) — Non-Seasonal Fallback",
+                    "is_fallback": True,
+                    "notice": notice,
+                    "historical_count": n,
+                    "historical_series": historical_out,
+                    "forecast_series": forecast_out,
+                    "metrics": metrics,
+                }
 
-            p, d, q = order
-            return {
-                "ok": True,
-                "model_used": f"ARIMA({p},{d},{q}) — Non-Seasonal Fallback",
-                "is_fallback": True,
-                "notice": (
-                    f"Only {n} {frequency} periods available; full seasonal SARIMA (s={seasonal_period}) "
-                    f"requires at least {seasonal_period * 2} periods. Showing non-seasonal ARIMA estimate."
-                ),
-                "historical_count": n,
-                "historical_series": historical_out,
-                "forecast_series": forecast_out,
-                "metrics": metrics,
-            }
-
-    # Fallback 2: Weighted Moving Average for very short history (3 <= n < 6)
+    # Fallback 2: Weighted Moving Average for very short history (3 <= n < 6) or ARIMA convergence failure
     vals = series.to_numpy(dtype=float)
     weights = np.arange(1, n + 1, dtype=float)
     wma = float(np.sum(vals * weights) / np.sum(weights))
@@ -347,14 +361,20 @@ def run_forecast(payload: Dict[str, Any]) -> Dict[str, Any]:
     naive_preds = np.full_like(vals, wma)
     metrics = compute_metrics(vals, naive_preds, None)
 
+    wma_notice = (
+        "SARIMA/ARIMA did not converge cleanly on this series; showing baseline moving-average estimate."
+        if n >= seasonal_period * 2
+        else (
+            f"Only {n} {frequency} periods available; full seasonal SARIMA (s={seasonal_period}) "
+            f"requires at least {seasonal_period * 2} periods. Showing baseline moving-average estimate."
+        )
+    )
+
     return {
         "ok": True,
         "model_used": "Weighted Moving Average (Limited History)",
         "is_fallback": True,
-        "notice": (
-            f"Only {n} {frequency} periods available; full seasonal SARIMA (s={seasonal_period}) "
-            f"requires at least {seasonal_period * 2} periods. Showing baseline moving-average estimate."
-        ),
+        "notice": wma_notice,
         "historical_count": n,
         "historical_series": historical_out,
         "forecast_series": forecast_out,
@@ -370,7 +390,7 @@ def main() -> None:
             sys.exit(1)
         payload = json.loads(raw_input)
         result = run_forecast(payload)
-        print(json.dumps(result))
+        print(json.dumps(result, allow_nan=False))
     except Exception as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         sys.exit(1)

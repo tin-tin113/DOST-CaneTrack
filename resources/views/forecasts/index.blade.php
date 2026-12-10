@@ -10,6 +10,10 @@
         height: clamp(270px, 42vh, 370px);
         position: relative;
     }
+    .ct-seasonal-chart-box {
+        height: clamp(235px, 34vh, 300px);
+        position: relative;
+    }
     .ct-peak-row {
         background-color: rgba(217, 119, 6, 0.08) !important;
     }
@@ -273,15 +277,17 @@
             $pctMetricLabel = $runMetrics['pct_metric_label'] ?? 'MAPE';
             $rating = $runMetrics['accuracy_rating'] ?? 'Not Available';
             $ratingBadge = match (true) {
-                $mape !== null && $mape < 10 => 'badge-soft-success',
-                $mape !== null && $mape < 20 => 'bg-primary-soft',
-                $mape !== null && $mape < 50 => 'badge-soft-warning',
+                $mape === null => 'badge-soft-info',
+                $mape < 10 => 'badge-soft-success',
+                $mape < 20 => 'bg-primary-soft',
+                $mape < 50 => 'badge-soft-warning',
                 default => 'badge-soft-danger',
             };
             $ratingTextClass = match (true) {
-                $mape !== null && $mape < 10 => 'text-success',
-                $mape !== null && $mape < 20 => 'text-primary-ct',
-                $mape !== null && $mape < 50 => 'text-warning-emphasis',
+                $mape === null => 'text-muted',
+                $mape < 10 => 'text-success',
+                $mape < 20 => 'text-primary-ct',
+                $mape < 50 => 'text-warning-emphasis',
                 default => 'text-danger',
             };
             $histSeries = $activeRun->historical_series ?? [];
@@ -372,16 +378,18 @@
                         ? ($isExpense ? '±PHP '.number_format($maeVal, 0) : '±'.number_format($maeVal, 1).' MT')
                         : null;
                     $ratingPlainInterp = match (true) {
-                        $mape !== null && $mape < 10 => 'Very close to past actuals (<10% error).',
-                        $mape !== null && $mape < 20 => 'Reliable for seasonal planning (10–20% error).',
-                        $mape !== null && $mape < 50 => 'Moderate seasonal swing; use Low–High range (20–50% error).',
+                        $mape === null => 'Not enough non-zero test periods to calculate percentage error.',
+                        $mape < 10 => 'Very close to past actuals (<10% error).',
+                        $mape < 20 => 'Reliable for seasonal planning (10–20% error).',
+                        $mape < 50 => 'Moderate seasonal swing; use Low–High range (20–50% error).',
                         default => 'High past volatility; treat as a rough directional guide.',
                     };
+                    $pctDesc = $pctMetricLabel === 'WAPE' ? '(total volume error)' : '(avg. % miss per period)';
                     $accuracyLines = [
                         '<strong>'.e($rating).'</strong> — '.e($ratingPlainInterp),
-                        '&bull; <strong>'.e($pctMetricLabel).':</strong> '.($mape !== null ? number_format((float) $mape, 2).'%' : 'N/A').' (avg. % miss per period)',
+                        '&bull; <strong>'.e($pctMetricLabel).':</strong> '.($mape !== null ? number_format((float) $mape, 2).'%' : 'N/A').' '.$pctDesc,
                     ];
-                    if ($wape !== null) {
+                    if ($wape !== null && $pctMetricLabel !== 'WAPE') {
                         $accuracyLines[] = '&bull; <strong>WAPE:</strong> '.number_format((float) $wape, 2).'% (total volume error)';
                     }
                     if ($maeVal !== null) {
@@ -432,9 +440,9 @@
                         </div>
                         <div class="d-flex flex-wrap align-items-center gap-3">
                             <div class="d-flex flex-wrap align-items-center gap-2 text-muted" style="font-size: 0.76rem;">
-                                <span><span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#1b4d3e;"></span>Actual</span>
-                                <span><span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#d97706;"></span>Forecast</span>
-                                <span title="95% Confidence Interval"><span class="d-inline-block rounded-1 me-1" style="width:11px;height:8px;background:rgba(217,119,6,0.22);border:1px solid rgba(217,119,6,0.4);"></span>Expected Range</span>
+                                <span><span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#1b4d3e;"></span>{{ __('canetrack.forecasts.legend_actual') }}</span>
+                                <span><span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#d97706;"></span>{{ __('canetrack.forecasts.legend_forecast') }}</span>
+                                <span title="95% Confidence Interval"><span class="d-inline-block rounded-1 me-1" style="width:11px;height:8px;background:rgba(217,119,6,0.22);border:1px solid rgba(217,119,6,0.4);"></span>{{ __('canetrack.forecasts.legend_range') }}</span>
                             </div>
                             @if($showWindowToggle)
                                 <div class="btn-group btn-group-sm no-print" role="group" aria-label="History window">
@@ -531,6 +539,27 @@
                         </table>
                     </div>
                 </div>
+
+                @if($histCount >= 3 && !empty($activeRun->forecast_series))
+                    <!-- Year-over-Year Seasonal Pattern Chart (fills left column & reinforces seasonal SARIMA) -->
+                    <div class="ct-card">
+                        <div class="card-header py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <i class="bi bi-calendar3-range text-primary-ct me-2"></i>
+                                <span class="fw-semibold">{{ __('canetrack.forecasts.seasonal_chart_title') }}</span>
+                            </div>
+                            <span class="badge bg-light text-secondary border fw-normal" style="font-size: 0.72rem;">
+                                {{ $isQuarterly ? __('canetrack.forecasts.seasonal_sub_quarterly') : __('canetrack.forecasts.seasonal_sub_monthly') }}
+                            </span>
+                        </div>
+                        <div class="card-body">
+                            <p class="small text-muted mb-2" style="font-size: 0.78rem;">{{ __('canetrack.forecasts.seasonal_chart_desc') }}</p>
+                            <div class="ct-seasonal-chart-box">
+                                <canvas id="seasonalPatternChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                @endif
             </div>
 
             <div class="col-lg-4">
@@ -616,7 +645,7 @@
                         <div id="aiContentWrap" class="d-flex flex-column gap-3">
                             <div>
                                 <div class="text-uppercase fw-semibold text-muted mb-1" style="font-size: 0.7rem; letter-spacing: 0.05em;">{{ __('canetrack.forecasts.ai_summary') }}</div>
-                                <div id="aiSummaryText" class="p-3 rounded-3 bg-light border small lh-base" data-fresh="{{ session('fresh_ai') ? '1' : '0' }}">{{ $activeRun->ai_summary }}</div>
+                                <div id="aiSummaryText" class="p-3 rounded-3 bg-light border small lh-base" style="white-space: pre-line;" data-fresh="{{ session('fresh_ai') ? '1' : '0' }}">{{ $activeRun->ai_summary }}</div>
                             </div>
 
                             <div class="d-flex flex-column gap-2">
@@ -636,6 +665,13 @@
                                                 <strong class="small">{{ $rec['title'] ?? 'Recommendation' }}</strong>
                                                 <span class="badge {{ $prioBadge }} flex-shrink-0" style="font-size: 0.68rem;">{{ $prioLabel }}</span>
                                             </div>
+                                            @if(!empty($rec['action_window']))
+                                                <div class="mb-1">
+                                                    <span class="badge bg-light text-secondary border fw-normal" style="font-size: 0.68rem;">
+                                                        <i class="bi bi-calendar-event me-1"></i>{{ $rec['action_window'] }}
+                                                    </span>
+                                                </div>
+                                            @endif
                                             <p class="small text-muted mb-0">{{ $rec['detail'] ?? '' }}</p>
                                         </div>
                                     @endforeach
@@ -658,6 +694,9 @@
                             </div>
 
                             <div class="d-flex flex-wrap gap-1 mb-2">
+                                <button type="button" class="btn btn-outline-primary py-1 px-2 ai-starter-q" style="font-size: 0.74rem;" data-question="{{ app()->getLocale() === 'hil' ? 'Ipaathag pa gid ini nga forecast summary sing mas detalyado sa simple nga tinaga—lakip ang peak nga bulan, hinay nga bulan, ginalauman nga sakop, kag praktikal nga tikang.' : 'Explain this forecast summary in more detail using simple everyday language, covering peak months, slow months, expected ranges, and practical next steps.' }}">
+                                    <i class="bi bi-text-paragraph me-1"></i>{{ __('canetrack.forecasts.ai_q_expound') }}
+                                </button>
                                 @if($isExpense)
                                     <button type="button" class="btn btn-outline-secondary py-1 px-2 ai-starter-q" style="font-size: 0.74rem;" data-question="{{ app()->getLocale() === 'hil' ? 'Diin nga tiyempo ang may pinakadaku nga kinahanglanon nga badyet kag paano kami maghanda?' : 'Which upcoming period needs the largest budget and how should we prepare?' }}">
                                         {{ __('canetrack.forecasts.ai_q_budget_peak') }}
@@ -816,7 +855,12 @@
                         <div class="row g-2" style="font-size: 0.78rem;">
                             <div class="col-6 col-md-3">
                                 <span class="text-muted d-block">Fitted Order &amp; Cycle</span>
-                                <strong class="text-dark">{{ $activeRun->model_used }}</strong> (<em>s</em> = {{ $guideQuarterly ? '4' : '12' }})
+                                <strong class="text-dark">{{ $activeRun->model_used }}</strong>
+                                @if($activeRun->is_fallback)
+                                    (Non-seasonal)
+                                @else
+                                    (<em>s</em> = {{ $guideQuarterly ? '4' : '12' }})
+                                @endif
                             </div>
                             <div class="col-6 col-md-3">
                                 <span class="text-muted d-block">Training &amp; Holdout</span>
@@ -826,9 +870,10 @@
                                 @endif
                             </div>
                             <div class="col-6 col-md-3">
+                                @php $guidePctLabel = (string) ($guideMetrics['pct_metric_label'] ?? 'MAPE'); @endphp
                                 <span class="text-muted d-block">Percentage Error ({{ __('canetrack.forecasts.lower_is_better') }})</span>
-                                MAPE: <strong class="text-dark">{{ isset($guideMetrics['mape']) && $guideMetrics['mape'] !== null ? number_format((float) $guideMetrics['mape'], 2).'%' : 'N/A' }}</strong>
-                                @if(isset($guideMetrics['wape']) && $guideMetrics['wape'] !== null)
+                                {{ $guidePctLabel }}: <strong class="text-dark">{{ isset($guideMetrics['mape']) && $guideMetrics['mape'] !== null ? number_format((float) $guideMetrics['mape'], 2).'%' : 'N/A' }}</strong>
+                                @if(isset($guideMetrics['wape']) && $guideMetrics['wape'] !== null && $guidePctLabel !== 'WAPE')
                                     &middot; WAPE: <strong class="text-dark">{{ number_format((float) $guideMetrics['wape'], 2) }}%</strong>
                                 @endif
                             </div>
@@ -1039,9 +1084,33 @@ document.addEventListener('DOMContentLoaded', () => {
             return raw;
         };
 
+        const clickAskHint = @json(__('canetrack.forecasts.chart_click_ask_hint'));
+
+        const triggerAskAiForPeriod = (rawPeriod) => {
+            if (!rawPeriod || askInFlight) {
+                return;
+            }
+            const label = formatTooltipPeriod(String(rawPeriod));
+            const question = isHil
+                ? `Ipaathag ang forecast para sa ${label} kag paano kami maghanda para diri.`
+                : `Explain the forecast for ${label} and how we should prepare for it.`;
+            const inputEl = document.getElementById('askAiInput');
+            const formEl = document.getElementById('askAiForm');
+            if (inputEl) {
+                inputEl.value = question;
+                formEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                inputEl.focus({ preventScroll: true });
+                inputEl.select();
+                inputEl.classList.add('border-success', 'shadow-sm');
+                setTimeout(() => {
+                    inputEl.classList.remove('border-success', 'shadow-sm');
+                }, 1200);
+            }
+        };
+
         const tooltipLabels = isExpense
-            ? ['Past Actual', 'Expected Spend (SARIMA)', 'Safe High Limit', 'Low Estimate']
-            : ['Past Actual', 'Expected Harvest (SARIMA)', 'High Estimate', 'Low Estimate'];
+            ? ['Past Actual', 'Expected Spend', 'High Estimate', 'Low Estimate']
+            : ['Past Actual', 'Expected Harvest', 'High Estimate', 'Low Estimate'];
 
         const buildSeriesSlices = (windowVal) => {
             const hist = windowVal === 'all'
@@ -1158,6 +1227,20 @@ document.addEventListener('DOMContentLoaded', () => {
                         mode: 'index',
                         intersect: false,
                     },
+                    onHover: (event, elements) => {
+                        const idx = elements[0]?.index;
+                        canvas.style.cursor = (idx !== undefined && idx >= currentSlice.histLen) ? 'pointer' : 'default';
+                    },
+                    onClick: (event, elements) => {
+                        const idx = elements[0]?.index;
+                        if (idx === undefined || idx < currentSlice.histLen) {
+                            return;
+                        }
+                        const rawPeriod = currentSlice.labels[idx];
+                        if (rawPeriod) {
+                            triggerAskAiForPeriod(rawPeriod);
+                        }
+                    },
                     plugins: {
                         legend: {
                             display: false,
@@ -1187,7 +1270,10 @@ document.addEventListener('DOMContentLoaded', () => {
                                     if (!hasForecast) {
                                         return '';
                                     }
-                                    return 'Actual result is expected to fall between Low and High (95% confidence).';
+                                    return [
+                                        'Actual result is expected to fall between the Low and High estimates.',
+                                        clickAskHint,
+                                    ];
                                 },
                             },
                         },
@@ -1219,6 +1305,210 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             });
         }
+
+        const seasonalCanvas = document.getElementById('seasonalPatternChart');
+        if (seasonalCanvas && allHistorical.length > 0 && forecast.length > 0) {
+            const slotLabels = isQuarterly
+                ? ['Q1 (Jan–Mar)', 'Q2 (Apr–Jun)', 'Q3 (Jul–Sep)', 'Q4 (Oct–Dec)']
+                : monthNames;
+            const slotCount = slotLabels.length;
+
+            const parsePeriodSlot = (raw) => {
+                if (isQuarterly) {
+                    const m = /^(\d{4})-Q([1-4])$/.exec(String(raw || ''));
+                    return m ? { year: m[1], slot: Number(m[2]) - 1 } : null;
+                }
+                const m = /^(\d{4})-(\d{2})$/.exec(String(raw || ''));
+                if (!m) {
+                    return null;
+                }
+                const slot = Number(m[2]) - 1;
+                return slot >= 0 && slot < 12 ? { year: m[1], slot } : null;
+            };
+
+            const fmtSeasonalVal = (num) => {
+                const formatted = Number(num).toLocaleString('en-PH', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                });
+                return isExpense ? `PHP ${formatted}` : `${formatted} MT`;
+            };
+
+            const shortSlotLabel = (slot, yr) => (isQuarterly ? `Q${slot + 1} ${yr}` : `${monthNames[slot]} ${yr}`);
+
+            const histSlotEntries = Array.from({ length: slotCount }, () => []);
+            const histYearsSet = new Set();
+            allHistorical.forEach((pt) => {
+                const parsed = parsePeriodSlot(pt.period);
+                if (!parsed) {
+                    return;
+                }
+                histYearsSet.add(parsed.year);
+                histSlotEntries[parsed.slot].push({
+                    year: parsed.year,
+                    period: pt.period,
+                    value: Number(pt.value),
+                });
+            });
+
+            histSlotEntries.forEach((entries) => entries.sort((a, b) => a.year.localeCompare(b.year)));
+
+            const histAvgData = histSlotEntries.map((entries) => {
+                if (!entries.length) {
+                    return null;
+                }
+                const sum = entries.reduce((acc, item) => acc + item.value, 0);
+                return Number((sum / entries.length).toFixed(2));
+            });
+
+            const histLatestEntry = histSlotEntries.map((entries) => (entries.length ? entries[entries.length - 1] : null));
+
+            const sortedHistYears = Array.from(histYearsSet).sort();
+            const histYearRange = sortedHistYears.length > 1
+                ? `${sortedHistYears[0]}–${sortedHistYears[sortedHistYears.length - 1]}`
+                : (sortedHistYears[0] || '');
+
+            const fcSlotEntries = Array.from({ length: slotCount }, () => []);
+            forecast.forEach((pt) => {
+                const parsed = parsePeriodSlot(pt.period);
+                if (!parsed) {
+                    return;
+                }
+                fcSlotEntries[parsed.slot].push({
+                    year: parsed.year,
+                    period: pt.period,
+                    value: Number(pt.forecast),
+                });
+            });
+
+            const fcNextData = fcSlotEntries.map((entries) => (entries.length ? entries[0].value : null));
+
+            new window.Chart(seasonalCanvas, {
+                type: 'bar',
+                data: {
+                    labels: slotLabels,
+                    datasets: [
+                        {
+                            label: histYearRange ? `Past Average (${histYearRange})` : 'Past Average',
+                            data: histAvgData,
+                            backgroundColor: 'rgba(27, 77, 62, 0.85)',
+                            hoverBackgroundColor: '#1b4d3e',
+                            borderColor: '#1b4d3e',
+                            borderWidth: 1,
+                            borderRadius: 6,
+                            skipNull: true,
+                            categoryPercentage: isQuarterly ? 0.44 : 0.72,
+                            barPercentage: 0.88,
+                            maxBarThickness: isQuarterly ? 44 : 20,
+                        },
+                        {
+                            label: 'Upcoming Forecast',
+                            data: fcNextData,
+                            backgroundColor: 'rgba(217, 119, 6, 0.90)',
+                            hoverBackgroundColor: '#b45309',
+                            borderColor: '#d97706',
+                            borderWidth: 1,
+                            borderRadius: 6,
+                            skipNull: true,
+                            categoryPercentage: isQuarterly ? 0.44 : 0.72,
+                            barPercentage: 0.88,
+                            maxBarThickness: isQuarterly ? 44 : 20,
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    onHover: (event, elements) => {
+                        const slot = elements[0]?.index;
+                        seasonalCanvas.style.cursor = (slot !== undefined && fcSlotEntries[slot]?.length) ? 'pointer' : 'default';
+                    },
+                    onClick: (event, elements) => {
+                        const slot = elements[0]?.index;
+                        const firstFc = slot !== undefined ? fcSlotEntries[slot]?.[0] : null;
+                        if (firstFc?.period) {
+                            triggerAskAiForPeriod(firstFc.period);
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                                boxWidth: 10,
+                                font: { size: 11 },
+                            },
+                        },
+                        tooltip: {
+                            enabled: true,
+                            mode: 'index',
+                            intersect: false,
+                            position: 'nearest',
+                            filter: (item) => item.parsed && item.parsed.y !== null && item.parsed.y !== undefined,
+                            callbacks: {
+                                label: (ctx) => {
+                                    const valStr = fmtSeasonalVal(ctx.parsed.y);
+                                    if (ctx.datasetIndex === 1) {
+                                        const firstFc = fcSlotEntries[ctx.dataIndex]?.[0];
+                                        const fcPeriodTag = firstFc ? ` (${shortSlotLabel(ctx.dataIndex, firstFc.year)})` : '';
+                                        return `Upcoming Forecast${fcPeriodTag}: ${valStr}`;
+                                    }
+                                    return `${ctx.dataset.label}: ${valStr}`;
+                                },
+                                afterBody: (items) => {
+                                    if (!items.length) {
+                                        return [];
+                                    }
+                                    const slot = items[0].dataIndex;
+                                    const lines = [];
+                                    const avgVal = histAvgData[slot];
+                                    const fcVal = fcNextData[slot];
+
+                                    if (avgVal !== null && avgVal > 0 && fcVal !== null) {
+                                        const diffPct = ((fcVal - avgVal) / avgVal) * 100;
+                                        const sign = diffPct >= 0 ? '+' : '';
+                                        lines.push(`vs. Past Average: ${sign}${diffPct.toFixed(1)}%`);
+                                    }
+
+                                    const latest = histLatestEntry[slot];
+                                    if (latest) {
+                                        lines.push(`Last Recorded (${shortSlotLabel(slot, latest.year)}): ${fmtSeasonalVal(latest.value)}`);
+                                    }
+
+                                    const extraFcs = (fcSlotEntries[slot] || []).slice(1);
+                                    extraFcs.forEach((extra) => {
+                                        lines.push(`Next Cycle (${shortSlotLabel(slot, extra.year)}): ${fmtSeasonalVal(extra.value)}`);
+                                    });
+
+                                    return lines;
+                                },
+                                footer: (items) => {
+                                    const slot = items[0]?.dataIndex;
+                                    return (slot !== undefined && fcSlotEntries[slot]?.length) ? clickAskHint : '';
+                                },
+                            },
+                        },
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: yAxisLabel, font: { weight: '600' } },
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: isQuarterly ? 'Calendar Quarter' : 'Calendar Month',
+                                font: { weight: '600' },
+                            },
+                        },
+                    },
+                },
+            });
+        }
     }
 
     // Live AI Reveal Animation, Regenerate Button, and Scoped "Ask AI" Q&A Thread
@@ -1243,18 +1533,26 @@ document.addEventListener('DOMContentLoaded', () => {
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
 
-    const revealTextSmoothly = (el, fullText, stepMs = 18) => {
+    const revealTextSmoothly = (el, fullText, stepMs = 18, scrollContainer = null) => {
         if (!el || !fullText) {
             return;
         }
-        const words = String(fullText).trim().split(/\s+/);
+        if (el._revealTimer) {
+            clearInterval(el._revealTimer);
+            el._revealTimer = null;
+        }
+        const tokens = String(fullText).trim().split(/(\s+)/);
         el.textContent = '';
         let idx = 0;
-        const timer = setInterval(() => {
-            idx += 2;
-            el.textContent = words.slice(0, idx).join(' ');
-            if (idx >= words.length) {
-                clearInterval(timer);
+        el._revealTimer = setInterval(() => {
+            idx += 4;
+            el.textContent = tokens.slice(0, idx).join('');
+            if (scrollContainer) {
+                scrollContainer.scrollTop = scrollContainer.scrollHeight;
+            }
+            if (idx >= tokens.length) {
+                clearInterval(el._revealTimer);
+                el._revealTimer = null;
             }
         }, stepMs);
     };
@@ -1274,11 +1572,15 @@ document.addEventListener('DOMContentLoaded', () => {
         };
         recsListEl.innerHTML = (recs || []).map((rec) => {
             const [cls, label] = badgeMap[rec.priority] || badgeMap.medium;
+            const windowBadge = rec.action_window
+                ? `<div class="mb-1"><span class="badge bg-light text-secondary border fw-normal" style="font-size: 0.68rem;"><i class="bi bi-calendar-event me-1"></i>${escapeHtml(rec.action_window)}</span></div>`
+                : '';
             return `<div class="rounded-3 border bg-white p-2">
                 <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
                     <strong class="small">${escapeHtml(rec.title || 'Recommendation')}</strong>
                     <span class="badge ${cls} flex-shrink-0" style="font-size: 0.68rem;">${escapeHtml(label)}</span>
                 </div>
+                ${windowBadge}
                 <p class="small text-muted mb-0">${escapeHtml(rec.detail || '')}</p>
             </div>`;
         }).join('');
@@ -1345,22 +1647,98 @@ document.addEventListener('DOMContentLoaded', () => {
     const askBtn = document.getElementById('askAiSubmitBtn');
     const askThread = document.getElementById('askAiThread');
     const askClearBtn = document.getElementById('askAiClearBtn');
+    const initialChatMessages = @json($chatMessages ?? []);
 
-    askClearBtn?.addEventListener('click', () => {
+    let askInFlight = false;
+    let askHistory = [];
+
+    const appendSavedMessage = (msg) => {
+        if (!askThread || !msg) {
+            return;
+        }
+        const isGemini = msg.provider === 'gemini';
+        const sec = msg.latency_ms ? ` · ${(Number(msg.latency_ms) / 1000).toFixed(2)}s` : '';
+        const metaHtml = isGemini
+            ? `<i class="bi bi-stars me-1"></i>Google Gemini (${escapeHtml(msg.model || 'gemini')})${sec}`
+            : `<i class="bi bi-cpu me-1"></i>Smart Offline Advisor${sec}`;
+
+        const entry = document.createElement('div');
+        entry.className = 'p-2 rounded-3 border';
+        entry.style.background = '#f0f7f4';
+        entry.innerHTML = `
+            <div class="small fw-semibold text-dark mb-1">
+                <span class="badge bg-white text-dark border me-1" style="font-size: 0.65rem;">${escapeHtml(youAskedLabel)}</span>
+                ${escapeHtml(msg.question || '')}
+            </div>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                <span class="fw-semibold text-primary-ct js-ai-meta" style="font-size: 0.7rem;">${metaHtml}</span>
+            </div>
+            <div class="small lh-base text-dark js-ai-body" style="white-space: pre-line;"></div>
+        `;
+        const bodyEl = entry.querySelector('.js-ai-body');
+        if (bodyEl) {
+            bodyEl.textContent = String(msg.answer || '');
+        }
+        askThread.appendChild(entry);
+    };
+
+    if (Array.isArray(initialChatMessages) && initialChatMessages.length > 0 && askThread) {
+        askThread.classList.remove('d-none');
+        askClearBtn?.classList.remove('d-none');
+        initialChatMessages.forEach((msg) => {
+            appendSavedMessage(msg);
+            askHistory.push({ role: 'user', text: String(msg.question || '').slice(0, 1000) });
+            askHistory.push({ role: 'assistant', text: String(msg.answer || '').slice(0, 1000) });
+        });
+        askHistory = askHistory.slice(-6);
+        askThread.scrollTop = askThread.scrollHeight;
+    }
+
+    askClearBtn?.addEventListener('click', async () => {
+        if (askInFlight) {
+            return;
+        }
+        try {
+            await fetch(@json(route('forecasts.clear-ai', $activeRun)), {
+                method: 'DELETE',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+            });
+        } catch (err) {
+            // Clear locally even if network fails
+        }
         if (askThread) {
             askThread.innerHTML = '';
             askThread.classList.add('d-none');
         }
+        askHistory = [];
         askClearBtn.classList.add('d-none');
     });
 
+    const starterBtns = Array.from(document.querySelectorAll('.ai-starter-q'));
+
+    const setAskControlsDisabled = (disabled) => {
+        askInFlight = disabled;
+        if (askBtn) {
+            askBtn.disabled = disabled;
+        }
+        if (askInput) {
+            askInput.disabled = disabled;
+        }
+        starterBtns.forEach((btn) => {
+            btn.disabled = disabled;
+        });
+    };
+
     const submitAiQuestion = async (question) => {
         const trimmed = (question || '').trim();
-        if (trimmed.length < 3 || !askThread) {
+        if (askInFlight || trimmed.length < 3 || !askThread) {
             return;
         }
+        setAskControlsDisabled(true);
         if (askBtn) {
-            askBtn.disabled = true;
             askBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
         }
         if (askInput) {
@@ -1383,7 +1761,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     <i class="bi bi-stars me-1"></i>Analyzing this forecast...
                 </span>
             </div>
-            <div class="small lh-base text-dark js-ai-body">
+            <div class="small lh-base text-dark js-ai-body" style="white-space: pre-line;">
                 <div class="placeholder-glow"><span class="placeholder col-11 mb-1"></span><span class="placeholder col-8"></span></div>
             </div>
         `;
@@ -1401,7 +1779,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                 },
-                body: JSON.stringify({ question: trimmed }),
+                body: JSON.stringify({ question: trimmed, history: askHistory.slice(-6) }),
             });
 
             if (!res.ok) {
@@ -1417,7 +1795,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     ? `<i class="bi bi-stars me-1"></i>Google Gemini (${escapeHtml(data.model)})${sec}`
                     : `<i class="bi bi-cpu me-1"></i>Smart Offline Advisor${sec}`;
             }
-            revealTextSmoothly(bodyEl, data.answer, 14);
+            askHistory.push({ role: 'user', text: trimmed });
+            askHistory.push({ role: 'assistant', text: String(data.answer || '').slice(0, 1000) });
+            askHistory = askHistory.slice(-6);
+            revealTextSmoothly(bodyEl, data.answer, 14, askThread);
             askThread.scrollTop = askThread.scrollHeight;
         } catch (err) {
             if (metaEl) {
@@ -1427,8 +1808,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 bodyEl.textContent = 'Could not reach the AI advisor right now. Please try again.';
             }
         } finally {
+            setAskControlsDisabled(false);
             if (askBtn) {
-                askBtn.disabled = false;
                 askBtn.innerHTML = '<i class="bi bi-send-fill"></i>';
             }
         }
@@ -1439,7 +1820,7 @@ document.addEventListener('DOMContentLoaded', () => {
         submitAiQuestion(askInput?.value || '');
     });
 
-    document.querySelectorAll('.ai-starter-q').forEach((btn) => {
+    starterBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
             const q = btn.getAttribute('data-question') || '';
             submitAiQuestion(q);

@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ForecastRun extends Model
 {
@@ -23,6 +24,7 @@ class ForecastRun extends Model
         'ai_summary',
         'ai_recommendations',
     ];
+
     public const METRIC_HARVEST_MT = 'harvest_mt';
 
     public const METRIC_EXPENSES_PHP = 'expenses_php';
@@ -105,6 +107,11 @@ class ForecastRun extends Model
     public function farm(): BelongsTo
     {
         return $this->belongsTo(Farm::class);
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(ForecastRunMessage::class);
     }
 
     public function scopeAccessibleBy(Builder $query, User $user): Builder

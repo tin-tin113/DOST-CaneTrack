@@ -161,7 +161,11 @@
                 <div class="fw-bold mt-1" style="color: #1b4d3e;">{{ $run->model_used }}</div>
                 <div class="small text-muted mt-1">
                     {{ __('canetrack.forecasts.trained_on', ['count' => $run->historical_count, 'units' => strtolower($periodUnit)]) }}
-                    &middot; <em>s</em> = {{ $isQuarterly ? '4' : '12' }}
+                    @if($run->is_fallback)
+                        &middot; Non-seasonal
+                    @else
+                        &middot; <em>s</em> = {{ $isQuarterly ? '4' : '12' }}
+                    @endif
                 </div>
             </div>
         </div>
@@ -268,9 +272,7 @@
             </span>
         </div>
 
-        <div class="p-3 rounded border bg-light small lh-base mb-3">
-            {{ $run->ai_summary }}
-        </div>
+        <div class="p-3 rounded border bg-light small lh-base mb-3" style="white-space: pre-line;">{{ $run->ai_summary }}</div>
 
         @if(!empty($run->ai_recommendations))
             <table class="table table-bordered table-sm mb-0 small">
@@ -292,7 +294,12 @@
                             };
                         @endphp
                         <tr>
-                            <td class="fw-semibold">{{ $rec['title'] ?? 'Recommendation' }}</td>
+                            <td class="fw-semibold">
+                                {{ $rec['title'] ?? 'Recommendation' }}
+                                @if(!empty($rec['action_window']))
+                                    <div class="small fw-normal text-muted mt-1">{{ $rec['action_window'] }}</div>
+                                @endif
+                            </td>
                             <td>{{ $prioLabel }}</td>
                             <td>{{ $rec['detail'] ?? '' }}</td>
                         </tr>
