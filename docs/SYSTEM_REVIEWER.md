@@ -2,7 +2,7 @@
 
 **System Name:** CaneTrack: Sugarcane Production and Harvest Monitoring System for Small-Scale Farmers  
 **Target Locale:** Barangay Matab-ang, Talisay City, Negros Occidental (Hacienda Mana-ul, Hacienda Gusa, and Hacienda Bongyod)  
-**Technology Stack:** PHP 8.3, Laravel 13 (MVC), MySQL 8.4, Laravel Blade, Bootstrap 5, Chart.js 4, PHPUnit 12
+**Technology Stack:** PHP 8.3, Laravel 13 (MVC), MySQL 8.4, Python 3 (`statsmodels` SARIMA), Google Gemini API (with automatic fallback chain + offline advisor), Laravel Blade, Bootstrap 5, Chart.js 4, PHPUnit 12, Bilingual UI (`English` & `Hiligaynon`)
 
 ---
 
@@ -35,6 +35,8 @@ Public self-registration is intentionally disabled. Only an Administrator can cr
 | **Production Expenses** | Full CRUD (all plots) | Full CRUD (assigned farm plots only) |
 | **Harvest Monitoring** | Full CRUD (all plots) | Full CRUD (assigned farm plots only) |
 | **Reports (Browser, Print, CSV Export)** | All farms | Scoped strictly to assigned farms |
+| **SARIMA Forecasting & AI Insights (View, Generate, Ask AI, Print, CSV)** | All farms + PSA OpenSTAT benchmark (can delete saved runs, logged in Audit Logs) | Assigned farms + PSA OpenSTAT benchmark (cannot delete saved runs — `403 Forbidden`) |
+| **Audit Logs** | View & filter all system & forecast audit trails | Blocked (`403 Forbidden`) |
 
 > **Deactivated Accounts:** If an Administrator deactivates a user (`is_active = false`), login is blocked immediately. If the user is already logged in, `EnsureUserIsActive` middleware logs them out on their very next request.
 
@@ -114,14 +116,23 @@ flowchart TD
 2. **Q: Why is "Responsible Person" a text input with autocomplete instead of a strict dropdown?**  
    **A:** *In Brgy. Matab-ang smallholder farms, field operations are often carried out by seasonal hired laborers, family members, or contracted harvest crews who do not have CaneTrack login accounts. Using an HTML `<datalist>` populated from registered farmers, users, and previous entries gives dropdown convenience without blocking real-world crew names.*
 
-3. **Q: Why didn't you include GIS mapping, IoT sensors, or AI yield prediction?**  
-   **A:** *Those are explicitly outside our MVP scope. Small-scale sugarcane farmers need reliable digital record-keeping, accurate cost tracking, and factual historical harvest monitoring first before introducing hardware or predictive models. Keeping locations text-based (Hacienda Mana-ul, Gusa, Bongyod) and calculations deterministic ensures accuracy and adoption.*
+3. **Q: Is your SARIMA forecasting model mathematically valid and accurate?**  
+   **A:** *Yes—as a decision-support estimate, not an exact guarantee. Sugarcane follows a strong annual seasonal milling cycle in Negros Occidental (peak Nov–Apr / Q1 & Q4; off-season Jun–Sep / Q2 & Q3), so we use Python `statsmodels` **SARIMA(p,d,q)(P,D,Q,s)** (`s = 12` monthly, `s = 4` quarterly). Our script automatically tests 8 candidate orders using **out-of-sample holdout backtesting (lowest RMSE)**, refits the winning order on the full series, excludes incomplete current-period records, and generates **95% confidence/prediction intervals** via `conf_int(alpha=0.05)` (floored at 0). Accuracy is evaluated with MAE, RMSE, MAPE, and WAPE using the **Lewis (1982)** scale: **34.39% MAPE / 22.83% WAPE** (Reasonable Accuracy) on real PSA OpenSTAT data, **13.91% MAPE** (Good Accuracy) on quarterly farm harvests, and **5.88% MAPE** (High Accuracy) on monthly expenses. Pure SARIMA is univariate (external weather/typhoon/price factors are outside scope and noted for future SARIMAX expansion).*
 
-4. **Q: How do you guarantee a Farm Recordkeeper cannot access another farm's data even by changing the URL ID?**  
-   **A:** *Authorization is enforced server-side, not just by hiding UI buttons. Every `show`, `edit`, `update`, and `destroy` route checks Laravel Policies (`canAccessFarm` / `canAccessPlot`), every index/dashboard/report query uses `scopeAccessibleBy($user)`, and every create/update form validates plot authorization on the server. Attempting to open an unassigned record URL returns `403 Forbidden`, verified by `FarmAccessRestrictionTest`.*
+4. **Q: Do you really have good data for your forecasting model?**  
+   **A:** *We transparently separate two data sources: (1) **Official PSA OpenSTAT data** (Region VI Western Visayas Sugarcane for Centrifugal Sugar, 2015 Q1–2023 Q4, 36 continuous quarters / 9 seasonal cycles) to validate SARIMA on real government-published agricultural data; and (2) **Farm-level database records** (seeded 47-month Negros Occidental seasonal benchmark data plus live entries) to demonstrate the full farm-level workflow, since Brgy. Matab-ang smallholders currently use paper notebooks. Once deployed, CaneTrack automatically retrains as farmers log real monthly harvests and expenses.*
 
-5. **Q: How did you test the system?**  
-   **A:** *We wrote 31 automated PHPUnit unit and feature tests (188 assertions) covering authentication, inactive account blocking, RBAC, farm-level isolation, CRUD with deletion safeguards, BCMath cost/harvest calculations, anti-double-counting, date/area validation, and CSV export—all passing on both SQLite and MySQL 8.4.*
+5. **Q: What do the numbers in `SARIMA(0,0,1)(1,1,0,4)` and `95% CI` mean, and what is Gemini AI's role?**  
+   **A:** *`(p,d,q)` captures short-term trends and `(P,D,Q,s)` captures yearly seasonality (`s = 4` quarters or `12` months)—auto-selected by lowest backtest RMSE. `95% CI` is the 95% confidence/prediction range from `statsmodels` (`conf_int(alpha=0.05)`), giving farmers realistic Low–High planning bounds. **Gemini AI does NOT calculate or modify forecast numbers**; it only translates SARIMA outputs into plain English or Hiligaynon farm advisories and Q&A, with automatic multi-model failover (`gemini-3.5-flash-lite` → `gemini-2.5-flash-lite` → `gemini-2.5-flash` → Smart Offline Advisor).*
+
+6. **Q: Why can Administrators delete Saved Forecast History, and how is accountability maintained?**  
+   **A:** *Forecast runs are computed analytical snapshots—deleting an old experimental run never touches underlying harvest or expense records. Deletion is strictly Admin-only (`403 Forbidden` for Recordkeepers), and `ForecastRun` uses CaneTrack's `Auditable` trait so every forecast creation and deletion is permanently recorded in **Audit Logs**.*
+
+7. **Q: How do you guarantee a Farm Recordkeeper cannot access another farm's data even by changing the URL ID?**  
+   **A:** *Authorization is enforced server-side, not just by hiding UI buttons. Every `show`, `edit`, `update`, `print`, `csv`, and `destroy` route checks Laravel Policies or `scopeAccessibleBy($user)`, and every create/update form validates plot authorization on the server. Attempting to open an unassigned record URL returns `403 Forbidden`, verified by `FarmAccessRestrictionTest` and `ForecastingAndAiTest`.*
+
+8. **Q: How did you test the system?**  
+   **A:** *We maintain automated PHPUnit unit and feature tests covering authentication, inactive account blocking, RBAC, farm-level isolation, CRUD with deletion safeguards, BCMath cost/harvest calculations, anti-double-counting, date/area validation, Reports/CSV export, Audit Logging, Hiligaynon/English locale switching, SARIMA forecasting (both PSA OpenSTAT and farm DB), Gemini 503 failover, and forecast print/CSV reports.*
 
 ---
 
@@ -136,6 +147,12 @@ flowchart TD
    - Open **Production Expenses** and highlight the **Combined Total (No Double-Counting)** banner & linked receipt badge.
    - Open **Harvest Monitoring** and show `MT` -> `kg` normalization plus per-plot, per-cycle, and yearly totals.
    - Open **Reports**, apply a filter, click **Print-Friendly View**, and **Download CSV**.
+   - Open **SARIMA Forecasting & AI Insights**:
+     - Show farmer-friendly KPI cards (hover Card #3 & Card #4 for technical `SARIMA` & `MAPE/WAPE/MAE/RMSE` interpretations).
+     - Switch Scope to **PSA OpenSTAT — Western Visayas (2015–2023)** to prove real government data validation.
+     - Toggle **`EN | HIL`** and ask a live question in **AI Farm Advisor** (Hiligaynon or English).
+     - Open **Print Report**, **Export CSV**, and expand **Methodology & Metric Guide**.
+   - Open **Audit Logs** to show automatic tracking of farm records and forecast runs.
 2. **Logout & Test Inactive Account:** `inactive.demo@canetrack.local` / `P@ssw0rd` -> show blocked login message.
 3. **Login as Farm Recordkeeper:** `maria.recordkeeper@canetrack.local` / `P@ssw0rd`
    - Show Dashboard scoped only to `FARM-001` (Hacienda Mana-ul) and `FARM-002` (Hacienda Gusa North).
